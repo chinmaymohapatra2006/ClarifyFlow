@@ -1,37 +1,68 @@
-# ClarifyFlow Domain & System Architecture
+# ClarifyFlow — System Architecture
 
-## 1. Data Flow Across the Four AI Engines
+**Project:** ClarifyFlow  
+**Team:** Zero Dimension (Six Members)
+
+---
+
+## 1. High-Level Overview
+
+ClarifyFlow is a full-stack requirements discovery, ambiguity analysis, clarification intelligence, and project brief generation platform built around four isolated AI engines coordinated by a centralized workflow orchestrator.
+
+Why **four isolated engines** instead of a single monolithic prompt:
+- **Evidence grounding**: Engine 1 extracts statements anchored directly to exact source substrings before any downstream ambiguity analysis occurs.
+- **Explicit uncertainty modeling**: Engine 2 classifies clarity (`confirmed` / `unclear`), identifies category-relevant `missing_decisions`, and preserves contradictions separately instead of smoothing conflicts into fake consensus.
+- **Human-owned clarification**: Engine 3 turns unresolved issues into prioritized questions, records **Decision Ownership** (`client_decides`, `developer_proposes`, `decision_deferred`, `not_required`), preserves answer provenance, and runs safe draft reconciliation proposals reviewed by humans.
+- **Approval-safe brief compilation**: Engine 4 compiles a deterministic, evidence-linked, versioned `ProjectBrief` that strictly separates formally approved deliverables from preliminary scope, exclusions, tentative ideas, and open decisions—optionally enhancing narrative overview text without changing scope facts.
 
 ```mermaid
 flowchart LR
-  SRC["SourceRecord\n(written, email, call/meeting notes)"] --> E1["Engine 1\nRequirement Extraction"]
-  E1 -->|"RequirementRecord + EvidenceRecord"| EV["Deterministic Evidence\nVerification"]
-  EV --> E2["Engine 2\nAmbiguity Detection"]
-  CAT["CategoryContext\n(config-driven)"] --> E2
-  E2 -->|"Classifications + Conflicts + Decisions"| E3["Engine 3\nClarification Intelligence"]
-  E3 -->|"ClarificationQuestion"| E4["Engine 4\nProject Brief Generation"]
-  EV --> DF["Confirmed-Only\nDeliverables Filter"]
-  DF --> E4
-  E4 --> BRIEF["ProjectBrief\n(Draft / Editable)"]
+  UI["React 19 + TypeScript SPA\n(Vite + Tailwind v4)"] -->|"HTTPS + Bearer JWT"| API["FastAPI Backend\n(Security + RateLimit Middleware)"]
+  API -->|"RLS Caller-JWT PostgREST"| DB["Supabase PostgreSQL\n(Migrations 0001-0006)"]
+  UI <-->|"Auth Session"| AUTH["Supabase Auth"]
+  API --> WF["WorkflowService\n(Central Orchestrator)"]
+  WF --> E1["Engine 1\nExtraction"]
+  E1 -->|"Verified Quotes"| E2["Engine 2\nAmbiguity"]
+  E2 -->|"Unresolved Issues"| E3["Engine 3\nClarification & Reconcile"]
+  E3 -->|"Decisions & Drafts"| E4["Engine 4\nProject Brief"]
+  E1 & E2 & E3 & E4 --> PM["AIProviderManager"]
+  PM --> GEM["GeminiProvider (Primary)"]
+  PM -.->|"Retryable Outage Fallback"| GROQ["GroqProvider"]
+  PM -.->|"Dev/Test Only"| MOCK["MockProvider"]
 ```
 
-## 2. Core Domain Models (`backend/app/schemas/`)
+---
 
-- **`Project`** (`project.py`): Top-level client engagement container tracking `workflow_status`, `sources`, `requirements`, `evidence`, `questions`, `decisions`, and an optional draft `brief`.
-- **`SourceRecord`** (`source.py`): Preserves verbatim client messages, emails, call/meeting notes, client answers, and future document metadata (`filename`, `page_number`, `section`). New sources never overwrite earlier ones.
-- **`EvidenceRecord`** (`evidence.py`): Links a requirement to an exact quote (and optional character offsets/document span) in a specific `SourceRecord`.
-- **`RequirementRecord`** (`requirement.py`): Structured requirement holding `classification` (`confirmed`, `unclear`, `missing`), `scope_type` (`positive_requirement`, `explicit_exclusion`, `tentative_idea`, `developer_proposal`), `decision_owner`, `approval_state`, `review_status`, `evidence_ids`, and separate `has_conflict` / `conflict_note` fields.
-- **`ClarificationQuestion`** (`clarification.py`): Prioritized (`blocking`, `important`, `preference`) question linked to a real `related_requirement_id`, with `answer_type` and `decision_ownership_options`.
-- **`ClarificationResponse`, `DeveloperProposal`, `DecisionRecord`** (`decision.py`): Separate records for client answers, developer recommendations, and decision ownership.
-- **`ProjectBrief`** (`brief.py`): Editable brief containing `confirmed_requirements`, `confirmed_deliverables`, `constraints`, `responsibilities`, `timeline`, `pending_decisions`, `clarification_questions`, `source_references`, `review_status`, and `approval_state`.
+## 2. Frontend Architecture (`frontend/src/`)
 
-## 3. Key Invariants & Boundaries
+- **Framework & Styling**: React 19, TypeScript 5.7 (`tsc -b --noEmit`), Vite 7, Tailwind CSS v4, custom CSS design tokens (`styles/tokens.css`, light/dark theme in `ThemeContext.tsx`).
+- **Routing (`App.tsx`)**: React Router v7 routes for `/` (`OverviewPage`), `/projects` (`ProjectsPage`), `/projects/new` (`NewProjectPage`), `/requirements` (`RequirementsPage`), `/ambiguity` (`AmbiguityPage`), `/clarifications` (`ClarificationsPage`), `/brief` (`BriefPage`), and `/dev/components` (excluded from production bundles via `import.meta.env.DEV || import.meta.env.MODE === "test"`).
+- **Auth & Session Safety**: `AuthContext.tsx` manages Supabase sessions via public `VITE_SUPABASE_URL` & `VITE_SUPABASE_PUBLISHABLE_KEY`, attaches Bearer JWT tokens via `api/client.ts`, handles HTTP `401` expiry cleanup, and dispatches session cleanup to `ActiveProjectContext.tsx` so cached active-project summaries are purged on sign-out, expiry, or user switch.
+- **Feature Modules (`frontend/src/features/`)**: `project-intake/`, `extraction/` (with interactive `EvidenceViewer.tsx`), `ambiguity/`, `clarifications/` (including `ReconciliationPanel.tsx` and clipboard formatter), `briefs/` (quality card, modular sections, version compare, Markdown/Plain clipboard export), and `workflow/` (`WorkflowProgressBar.tsx`).
 
-1. **Sources vs. Requirements**: `SourceRecord` captures raw, immutable input and its channel (`written_message` vs. `phone_call_notes`). Freelancer-entered call/meeting notes default to `unverified` and cannot pose as `client_direct` written confirmation.
-2. **Classification vs. Approval**: `RequirementClassification` (`confirmed` / `unclear` / `missing`) reflects what is known from sources; `ApprovalState` (`not_approved` / `awaiting_approval` / `approved` / `rejected`) reflects explicit client sign-off. Confirmed does not mean approved, and generating a `ProjectBrief` never implies client approval.
-3. **Decision Ownership**: `DecisionOwner` (`client_decides`, `developer_proposes`, `decision_deferred`, `unassigned`) separates who makes a choice from whether it is approved. `decision_deferred` cannot be `approved`, and `developer_proposes` / `DeveloperProposal` cannot become `approved` without explicit client confirmation.
-4. **Deterministic Evidence Verification** (`app/services/evidence_verification.py`): Verifies source existence, non-empty quotes, exact Unicode substring matching, and character offsets. Missing requirements cannot carry fabricated evidence. Exact-text matching confirms provenance only, not semantic correctness.
-5. **Confirmed Deliverables Filtering** (`app/services/deliverables_filter.py`): `confirmed_deliverables` accepts only `confirmed` + `positive_requirement` items backed by verified client communication. Missing, unclear, excluded, tentative, unapproved proposals, and unsupported AI assumptions are excluded; items backed only by unverified meeting notes are separated into `pending_verification_deliverables`.
-6. **Configuration-Driven Categories** (`app/core/categories.py`): `CategoryContext` is injected into Engine 2 so new service categories can be added without modifying engine code.
-7. **Frontend / Backend Contract Sync**: Backend Pydantic schemas are the authoritative source of truth. `frontend/src/types/contracts.ts` mirrors them for Prompt 2–5 and will migrate to OpenAPI-generated TypeScript types once full domain endpoints stabilize. Business rules are enforced on the backend, never only in frontend UI filters.
-8. **Project & Source Persistence Boundary** (`app/db/`): `ProjectRepository` defines the async CRUD contract for `Project` and its owned `SourceRecord` items (foreign-keyed via `project_id`, server-generated IDs, UTC timestamps, and source `revision`). Prompt 5 uses `InMemoryProjectRepository` for local development only (records reset on server restart) and is replaceable by a Supabase PostgreSQL repository without changing API routes or frontend components.
+---
+
+## 3. Backend Architecture (`backend/app/`)
+
+- **Application Entry (`main.py`)**: FastAPI app factory `create_app()`, `SecurityHardeningMiddleware` (`core/security.py` enforcing headers, 256 KB body caps, safe `X-Request-Id`, path segment validation), tightened `CORSMiddleware`, centralized exception handlers (`core/exceptions.py`), structured JSON logs (`core/logging.py`), and `SlidingWindowRateLimiter` (`core/rate_limit.py`). Disables OpenAPI `/docs`/`/redoc` automatically in `production`.
+- **Fail-Secure Configuration (`core/config.py`)**: Blocks `STORAGE_BACKEND=memory`, `AI_MOCK_MODE=true`, `AI_PRIMARY_PROVIDER=mock`, wildcard/empty `CORS_ORIGINS`, and non-HTTPS `SUPABASE_URL` in `production`/`staging`.
+- **Authentication & Authorization (`core/auth.py`)**: Verifies Bearer JWTs server-side via Supabase `/auth/v1/user` (never trusting unverified decoded claims) and enforces `owner_id` filtering / PostgREST caller-JWT RLS across every project resource.
+- **Services (`services/`)**: `ProjectService`, `ExtractionService`, `AmbiguityService`, `ClarificationService`, `ReconciliationService`, `BriefService`, and `WorkflowService` coordinate validation, single-flight coalescing (`in_flight`), staleness detection (`compute_source_fingerprint` + revision checks), and domain invariants.
+
+---
+
+## 4. Data Integrity, Evidence Provenance, & Approval Safeguards
+
+1. **Sources remain immutable history**: Adding a follow-up email or meeting note never overwrites prior sources (`revision` increments cleanly on edits).
+2. **Meeting notes provenance**: `phone_call_notes`, `virtual_meeting_notes`, and `in_person_meeting_notes` default to `evidence_origin='freelancer_meeting_notes'` and `client_confirmation='unverified'`, and cannot masquerade as `client_direct` or `client_approved`.
+3. **Classification != Client Approval**: `confirmed` means clear and evidence-supported in sources, never formal client approval (`approval_state='not_approved'`).
+4. **No fabricated approval**: Schema validators (`@model_validator`), backend rules, and PostgreSQL `CHECK` constraints reject any attempt by AI outputs, clarifications, developer proposals, reconciliation drafts, or generated briefs to claim `approval_state='approved'`.
+5. **Staleness propagation**: Source edits update `source_fingerprint` and trigger SQL staleness markers across downstream runs and briefs without silently erasing existing work.
+
+---
+
+## 5. Persistence & Deployment Architecture
+
+- **Development / Automated Tests**: Explicit `STORAGE_BACKEND=memory` stores (`InMemoryProjectRepository`, `InMemoryExtractionRunStore`, `InMemoryAmbiguityRunStore`, `InMemoryClarificationStore`, `InMemoryReconciliationStore`, `InMemoryBriefStore`, `InMemoryWorkflowLedger`) isolated per `(owner_id, project_id)`.
+- **Persistent Supabase PostgreSQL Mode (`STORAGE_BACKEND=supabase`)**: Every repository and engine store persists via caller-JWT PostgREST adapters (`db/supabase_repo.py`, `clarification_store.py`, `reconciliation_store.py`, `brief_store.py`, `workflow_stores.py`) across migrations `0001`–`0006` under forced Row Level Security (`owner_id = auth.uid()`). `SUPABASE_SERVICE_ROLE_KEY` is never used for user CRUD.
+- **Target Hosting Layout**: Vercel (`frontend/vercel.json`) + Render (`render.yaml` / `backend/Dockerfile`) + Supabase Auth/PostgreSQL + Gemini/Groq server-side AI. See [docs/DEPLOYMENT.md](DEPLOYMENT.md).

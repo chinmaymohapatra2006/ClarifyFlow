@@ -15,6 +15,7 @@ from app.db.base import (
     RepositoryUnavailableError,
 )
 from app.schemas.api_projects import (
+    MAX_SOURCES_PER_PROJECT,
     IntakeValidationResponse,
     ProjectCreateRequest,
     ProjectListResponse,
@@ -272,6 +273,13 @@ class ProjectService:
     ) -> SourceRecord:
         """Validate and attach a new source to an owned project."""
         project = await self.get_project(project_id, owner_id=owner_id)
+        if len(project.sources) >= MAX_SOURCES_PER_PROJECT:
+            raise AppError(
+                f"Maximum source limit ({MAX_SOURCES_PER_PROJECT}) reached for this project.",
+                code="SOURCE_LIMIT_EXCEEDED",
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                details={"max_sources": MAX_SOURCES_PER_PROJECT},
+            )
         now = datetime.now(UTC)
         source = self._build_source_record(project_id, payload, now)
 

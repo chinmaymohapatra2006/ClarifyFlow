@@ -443,20 +443,33 @@ class SupabaseClarificationStore:
                     json=run_row,
                 )
                 self._raise_for_postgrest_error(r_res)
-                if q_rows:
-                    q_res = await client.post(
-                        "/clarification_questions",
-                        headers={"Prefer": "return=minimal"},
-                        json=q_rows,
-                    )
-                    self._raise_for_postgrest_error(q_res)
-                if d_rows:
-                    d_res = await client.post(
-                        "/decision_records",
-                        headers={"Prefer": "return=minimal"},
-                        json=d_rows,
-                    )
-                    self._raise_for_postgrest_error(d_res)
+                try:
+                    if q_rows:
+                        q_res = await client.post(
+                            "/clarification_questions",
+                            headers={"Prefer": "return=minimal"},
+                            json=q_rows,
+                        )
+                        self._raise_for_postgrest_error(q_res)
+                    if d_rows:
+                        d_res = await client.post(
+                            "/decision_records",
+                            headers={"Prefer": "return=minimal"},
+                            json=d_rows,
+                        )
+                        self._raise_for_postgrest_error(d_res)
+                except Exception:
+                    try:
+                        await client.delete(
+                            "/clarification_runs",
+                            params={
+                                "id": f"eq.{run.clarification_run_id}",
+                                "project_id": f"eq.{run.project_id}",
+                            },
+                        )
+                    except Exception:
+                        pass
+                    raise
                 return deepcopy(run)
         except httpx.HTTPError as exc:
             logger.warning("Supabase save clarification run network error: %s", type(exc).__name__)
@@ -487,6 +500,7 @@ class SupabaseClarificationStore:
                     "/clarification_questions",
                     params={
                         "clarification_run_id": f"eq.{run_id}",
+                        "project_id": f"eq.{project_id}",
                         "order": "id.asc",
                         "select": "*",
                     },
@@ -497,6 +511,7 @@ class SupabaseClarificationStore:
                     "/decision_records",
                     params={
                         "clarification_run_id": f"eq.{run_id}",
+                        "project_id": f"eq.{project_id}",
                         "order": "id.asc",
                         "select": "*",
                     },
@@ -507,6 +522,7 @@ class SupabaseClarificationStore:
                     "/clarification_responses",
                     params={
                         "clarification_run_id": f"eq.{run_id}",
+                        "project_id": f"eq.{project_id}",
                         "order": "responded_at.asc",
                         "select": "*",
                     },

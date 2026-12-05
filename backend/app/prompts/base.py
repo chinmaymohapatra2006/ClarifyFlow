@@ -1,10 +1,15 @@
 """Versioned prompt templates with untrusted-source delimiting against prompt injection."""
 
+import re
 from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
 from app.providers.contracts import AIInputMessage, AIRequest, EngineName
+
+_DELIMITER_OPEN_RE = re.compile(r"<untrusted_client_source\b", re.IGNORECASE)
+_DELIMITER_CLOSE_RE = re.compile(r"</untrusted_client_source\s*>", re.IGNORECASE)
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 SHARED_CLARIFYFLOW_SAFETY_RULES = (
     "CRITICAL RULES:\n"
@@ -21,11 +26,10 @@ SHARED_CLARIFYFLOW_SAFETY_RULES = (
 
 
 def sanitize_source_text(raw_text: str) -> str:
-    """Neutralize XML delimiter tags inside untrusted client text without altering meaning."""
-    return (
-        raw_text.replace("<untrusted_client_source", "[untrusted_client_source")
-        .replace("</untrusted_client_source>", "[/untrusted_client_source]")
-    )
+    """Neutralize XML delimiter variants and control chars inside untrusted client text."""
+    cleaned = _CONTROL_CHARS_RE.sub("", raw_text)
+    cleaned = _DELIMITER_OPEN_RE.sub("[untrusted_client_source", cleaned)
+    return _DELIMITER_CLOSE_RE.sub("[/untrusted_client_source]", cleaned)
 
 
 def format_delimited_source(content: str, *, source_id: str | None = None) -> str:

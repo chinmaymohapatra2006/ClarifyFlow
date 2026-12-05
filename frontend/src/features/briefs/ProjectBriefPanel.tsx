@@ -24,6 +24,13 @@ import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
 import { EmptyState, ErrorState, LoadingIndicator } from "../../shared/components/Feedback";
 import { useToast } from "../../shared/components/ToastContext";
+import {
+  formatApprovalState,
+  formatConfirmationState,
+  formatDecisionOwner,
+  formatSourceType,
+  formatTimestamp,
+} from "../../shared/utils/formatters";
 import type {
   AmbiguityAnalysisResult,
   BriefEvidenceLink,
@@ -241,6 +248,11 @@ export function ProjectBriefPanel({
     setSaveError(null);
     setSaveSuccess(null);
 
+    if (!editorDraft.overview.trim()) {
+      setSaveError("Project Overview cannot be empty. Your edits have been preserved.");
+      return;
+    }
+
     const briefId = activeBrief.brief_id ?? "brf_draft";
     const revision = activeBrief.revision ?? 1;
     const objectives = editorDraft.objectivesText
@@ -326,16 +338,25 @@ export function ProjectBriefPanel({
                   <Badge tone="neutral">
                     v{activeBrief.version ?? 1} · Rev {activeBrief.revision ?? 1}
                   </Badge>
-                  <Badge tone="neutral">Approval: {activeBrief.approval_state}</Badge>
+                  <Badge tone={activeBrief.approval_state === "approved" ? "success" : "neutral"}>
+                    Approval: {formatApprovalState(activeBrief.approval_state)}
+                  </Badge>
                 </>
               )}
             </div>
-            <p className="text-xs text-[var(--cf-text-secondary)]">
+            <p className="cf-prose-width text-xs text-[var(--cf-text-secondary)]">
               Deterministically compiled from verified Engine 1–3 records and reviewed working
               drafts. Clear requirements remain unapproved unless explicit client approval is
               recorded.
             </p>
-            {activeBrief?.storage_notice && (
+            {activeBrief?.generated_at && (
+              <p className="text-xs text-[var(--cf-text-muted)]">
+                Generated {formatTimestamp(activeBrief.generated_at)}
+                {activeBrief.updated_at ? ` · Updated ${formatTimestamp(activeBrief.updated_at)}` : ""}
+                {activeBrief.storage_notice ? ` · ${activeBrief.storage_notice}` : ""}
+              </p>
+            )}
+            {!activeBrief?.generated_at && activeBrief?.storage_notice && (
               <p className="text-xs text-[var(--cf-text-muted)]">{activeBrief.storage_notice}</p>
             )}
           </div>
@@ -551,7 +572,9 @@ export function ProjectBriefPanel({
                     evidence links, exclusions, and approval status cannot be altered here.
                   </p>
                 </div>
-                <Badge tone="warning">Approval remains {activeBrief.approval_state}</Badge>
+                <Badge tone="warning">
+                  Approval remains {formatApprovalState(activeBrief.approval_state)}
+                </Badge>
               </div>
 
               {saveError && (
@@ -753,7 +776,7 @@ export function ProjectBriefPanel({
             }
           >
             <div className="space-y-3 text-xs text-[var(--cf-text-secondary)]">
-              <p className="text-sm text-[var(--cf-text-primary)]">
+              <p className="cf-prose-width text-sm leading-relaxed text-[var(--cf-text-primary)]">
                 {activeBrief.overview || "To be confirmed."}
               </p>
               {activeBrief.section_notes?.project_overview && (
@@ -866,7 +889,7 @@ export function ProjectBriefPanel({
                             {item.title}
                           </span>
                           <Badge tone="warning">
-                            {item.approval_state ?? "not_approved"} · Verification pending
+                            {formatApprovalState(item.approval_state)} · Verification pending
                           </Badge>
                         </div>
                         <p className="mt-1 text-[var(--cf-text-secondary)]">{item.description}</p>
@@ -921,7 +944,7 @@ export function ProjectBriefPanel({
                           <span className="text-[var(--cf-text-secondary)]">{r.description}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge tone="neutral">{r.approval_state}</Badge>
+                          <Badge tone="neutral">{formatApprovalState(r.approval_state)}</Badge>
                           {r.evidence_ids.length > 0 && (
                             <Button
                               variant="outline"
@@ -1120,7 +1143,8 @@ export function ProjectBriefPanel({
                       </div>
                       <p className="mt-1 text-[var(--cf-text-secondary)]">{d.reason}</p>
                       <p className="mt-0.5 text-[11px] text-[var(--cf-text-muted)]">
-                        Owner: {d.decision_owner} · Approval: {d.approval_state}
+                        Owner: {formatDecisionOwner(d.decision_owner)} · Approval:{" "}
+                        {formatApprovalState(d.approval_state)}
                       </p>
                     </li>
                   ))}
@@ -1154,7 +1178,8 @@ export function ProjectBriefPanel({
                         key={p.proposal_id}
                         className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-2"
                       >
-                        <strong>{p.title}:</strong> {p.proposed_value} ({p.approval_state})
+                        <strong>{p.title}:</strong> {p.proposed_value} (
+                        {formatApprovalState(p.approval_state)})
                       </li>
                     ))}
                   </ul>
@@ -1185,8 +1210,9 @@ export function ProjectBriefPanel({
                     className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-2.5"
                   >
                     <p className="font-semibold text-[var(--cf-text-primary)]">
-                      {ev.source_title || ev.source_type} ({ev.source_type}) · Confirmation:{" "}
-                      {ev.client_confirmation}
+                      {ev.source_title || formatSourceType(ev.source_type)} (
+                      {formatSourceType(ev.source_type)}) ·{" "}
+                      {formatConfirmationState(ev.client_confirmation)}
                     </p>
                     <blockquote className="mt-1 border-l-2 border-[var(--cf-primary)] pl-2 italic text-[var(--cf-text-secondary)]">
                       &ldquo;{ev.quoted_text}&rdquo;

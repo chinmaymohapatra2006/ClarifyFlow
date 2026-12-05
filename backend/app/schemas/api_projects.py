@@ -18,6 +18,7 @@ MAX_PROJECT_TITLE_LENGTH = 120
 MAX_PROJECT_DESCRIPTION_LENGTH = 1000
 MAX_SOURCE_TITLE_LENGTH = 120
 MAX_SOURCE_CONTENT_LENGTH = 15000
+MAX_SOURCES_PER_PROJECT = 25
 
 
 class SourceCreateRequest(BaseModel):
@@ -85,7 +86,9 @@ class ProjectCreateRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=MAX_PROJECT_TITLE_LENGTH)
     description: str = Field(default="", max_length=MAX_PROJECT_DESCRIPTION_LENGTH)
     category: str = Field(..., min_length=1, max_length=64)
-    sources: list[SourceCreateRequest] = Field(default_factory=list)
+    sources: list[SourceCreateRequest] = Field(
+        default_factory=list, max_length=MAX_SOURCES_PER_PROJECT
+    )
 
     @field_validator("title")
     @classmethod

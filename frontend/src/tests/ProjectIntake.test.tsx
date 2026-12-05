@@ -231,7 +231,7 @@ describe("ProjectIntakeWorkspace with backend API integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review Information" }));
     fireEvent.click(screen.getByRole("button", { name: "Complete Intake Validation" }));
 
-    await screen.findByText(/Intake Completed · Ready for Future Analysis/i);
+    await screen.findByText(/Intake Completed · Ready for Requirement Extraction/i);
   });
 
   it("preserves user input and displays a clear error if backend creation fails", async () => {

@@ -21,6 +21,9 @@ class AuthenticatedUser(BaseModel):
     access_token: str = Field(default="", repr=False)
 
 
+MAX_BEARER_TOKEN_LENGTH = 8192
+
+
 def _extract_bearer_token(authorization: str | None) -> str:
     if not authorization:
         raise AppError(
@@ -35,7 +38,16 @@ def _extract_bearer_token(authorization: str | None) -> str:
             code="UNAUTHORIZED",
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
-    return parts[1].strip()
+    token = parts[1].strip()
+    if len(token) > MAX_BEARER_TOKEN_LENGTH or any(
+        ch.isspace() or ord(ch) < 32 for ch in token
+    ):
+        raise AppError(
+            "Malformed authentication bearer token.",
+            code="UNAUTHORIZED",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+    return token
 
 
 async def verify_supabase_access_token(

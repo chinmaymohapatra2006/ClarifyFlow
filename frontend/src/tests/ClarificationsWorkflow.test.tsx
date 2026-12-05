@@ -526,7 +526,7 @@ describe("ClarificationWorkspacePanel & Copy Workflow", () => {
     expect(screen.getByText(/Reconciliation Proposals \(Before \/ After Review\)/i)).toBeInTheDocument();
     expect(screen.getAllByText("Website should have five pages").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Website should include 6 pages (Six pages.)")).toBeInTheDocument();
-    expect(screen.getAllByText(/Approval: not_approved/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Approval: Not approved/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/^Approved$/i)).not.toBeInTheDocument();
 
     const noteInput = screen.getByLabelText("Review note for PROP-001") as HTMLInputElement;

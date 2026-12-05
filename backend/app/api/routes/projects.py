@@ -27,6 +27,7 @@ from app.db.reconciliation_store import (
     get_reconciliation_flight_coordinator,
     get_reconciliation_store,
 )
+from app.orchestration.workflow_ledger import WorkflowLedger, get_workflow_ledger
 from app.providers.dependencies import get_ai_provider_manager
 from app.providers.manager import AIProviderManager
 from app.schemas.ambiguity import AmbiguityAnalysisResult
@@ -72,15 +73,15 @@ from app.schemas.workflow import (
     WorkflowStatusResponse,
 )
 from app.services.ambiguity_service import (
+    AmbiguityRunStore,
     AmbiguityService,
-    InMemoryAmbiguityRunStore,
     get_ambiguity_run_store,
 )
 from app.services.brief_service import BriefService
 from app.services.clarification_service import ClarificationService
 from app.services.extraction_service import (
+    ExtractionRunStore,
     ExtractionService,
-    InMemoryExtractionRunStore,
     get_extraction_run_store,
 )
 from app.services.project_service import ProjectService
@@ -100,7 +101,7 @@ def get_project_service(
 def get_extraction_service(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
     provider_manager: Annotated[AIProviderManager, Depends(get_ai_provider_manager)],
-    run_store: Annotated[InMemoryExtractionRunStore, Depends(get_extraction_run_store)],
+    run_store: Annotated[ExtractionRunStore, Depends(get_extraction_run_store)],
 ) -> ExtractionService:
     """Construct ExtractionService with injected repository, provider manager, and store."""
     return ExtractionService(
@@ -112,9 +113,9 @@ def get_extraction_service(
 
 def get_ambiguity_service(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
-    extraction_run_store: Annotated[InMemoryExtractionRunStore, Depends(get_extraction_run_store)],
+    extraction_run_store: Annotated[ExtractionRunStore, Depends(get_extraction_run_store)],
     provider_manager: Annotated[AIProviderManager, Depends(get_ai_provider_manager)],
-    ambiguity_run_store: Annotated[InMemoryAmbiguityRunStore, Depends(get_ambiguity_run_store)],
+    ambiguity_run_store: Annotated[AmbiguityRunStore, Depends(get_ambiguity_run_store)],
 ) -> AmbiguityService:
     """Construct AmbiguityService with injected stores and AIProviderManager."""
     return AmbiguityService(
@@ -127,8 +128,8 @@ def get_ambiguity_service(
 
 def get_clarification_service(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
-    extraction_run_store: Annotated[InMemoryExtractionRunStore, Depends(get_extraction_run_store)],
-    ambiguity_run_store: Annotated[InMemoryAmbiguityRunStore, Depends(get_ambiguity_run_store)],
+    extraction_run_store: Annotated[ExtractionRunStore, Depends(get_extraction_run_store)],
+    ambiguity_run_store: Annotated[AmbiguityRunStore, Depends(get_ambiguity_run_store)],
     clarification_store: Annotated[ClarificationStore, Depends(get_clarification_store)],
     provider_manager: Annotated[AIProviderManager, Depends(get_ai_provider_manager)],
     flight_coordinator: Annotated[
@@ -148,8 +149,8 @@ def get_clarification_service(
 
 def get_reconciliation_service(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
-    extraction_run_store: Annotated[InMemoryExtractionRunStore, Depends(get_extraction_run_store)],
-    ambiguity_run_store: Annotated[InMemoryAmbiguityRunStore, Depends(get_ambiguity_run_store)],
+    extraction_run_store: Annotated[ExtractionRunStore, Depends(get_extraction_run_store)],
+    ambiguity_run_store: Annotated[AmbiguityRunStore, Depends(get_ambiguity_run_store)],
     clarification_store: Annotated[ClarificationStore, Depends(get_clarification_store)],
     reconciliation_store: Annotated[ReconciliationStore, Depends(get_reconciliation_store)],
     provider_manager: Annotated[AIProviderManager, Depends(get_ai_provider_manager)],
@@ -171,8 +172,8 @@ def get_reconciliation_service(
 
 def get_brief_service(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
-    extraction_run_store: Annotated[InMemoryExtractionRunStore, Depends(get_extraction_run_store)],
-    ambiguity_run_store: Annotated[InMemoryAmbiguityRunStore, Depends(get_ambiguity_run_store)],
+    extraction_run_store: Annotated[ExtractionRunStore, Depends(get_extraction_run_store)],
+    ambiguity_run_store: Annotated[AmbiguityRunStore, Depends(get_ambiguity_run_store)],
     clarification_store: Annotated[ClarificationStore, Depends(get_clarification_store)],
     reconciliation_store: Annotated[ReconciliationStore, Depends(get_reconciliation_store)],
     brief_store: Annotated[BriefStore, Depends(get_brief_store)],
@@ -194,8 +195,8 @@ def get_brief_service(
 
 def get_workflow_service(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
-    extraction_run_store: Annotated[InMemoryExtractionRunStore, Depends(get_extraction_run_store)],
-    ambiguity_run_store: Annotated[InMemoryAmbiguityRunStore, Depends(get_ambiguity_run_store)],
+    extraction_run_store: Annotated[ExtractionRunStore, Depends(get_extraction_run_store)],
+    ambiguity_run_store: Annotated[AmbiguityRunStore, Depends(get_ambiguity_run_store)],
     clarification_store: Annotated[ClarificationStore, Depends(get_clarification_store)],
     reconciliation_store: Annotated[ReconciliationStore, Depends(get_reconciliation_store)],
     brief_store: Annotated[BriefStore, Depends(get_brief_store)],
@@ -203,6 +204,7 @@ def get_workflow_service(
     ambiguity_service: Annotated[AmbiguityService, Depends(get_ambiguity_service)],
     clarification_service: Annotated[ClarificationService, Depends(get_clarification_service)],
     brief_service: Annotated[BriefService, Depends(get_brief_service)],
+    ledger: Annotated[WorkflowLedger, Depends(get_workflow_ledger)],
 ) -> WorkflowService:
     """Construct centralized WorkflowService orchestrating Engines 1-4 cleanly."""
     return WorkflowService(
@@ -216,6 +218,7 @@ def get_workflow_service(
         ambiguity_service=ambiguity_service,
         clarification_service=clarification_service,
         brief_service=brief_service,
+        ledger=ledger,
     )
 
 

@@ -319,7 +319,7 @@ describe("AmbiguityAnalysisPanel", () => {
     );
 
     expect(screen.getByText(/Ambiguity analysis results are stale/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Approval: not_approved/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Approval: Not approved/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Potential contradiction/i)).toBeInTheDocument();
     expect(screen.getByText(/Dimension: page_count/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Retry Analysis/i }));

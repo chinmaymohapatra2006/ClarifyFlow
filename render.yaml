@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: clarifyflow-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: ENABLE_API_DOCS
+        value: "false"
+      - key: AI_PRIMARY_PROVIDER
+        value: gemini
+      - key: AI_FALLBACK_PROVIDER
+        value: groq
+      - key: AI_ENABLE_FALLBACK
+        value: "true"
+      - key: AI_MOCK_MODE
+        value: "false"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

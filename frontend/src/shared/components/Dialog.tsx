@@ -44,6 +44,29 @@ export function Dialog({
       if (event.key === "Escape") {
         event.stopPropagation();
         onClose();
+        return;
+      }
+
+      if (event.key === "Tab" && panelRef.current) {
+        const focusableElements = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusableElements.length === 0) {
+          event.preventDefault();
+          panelRef.current.focus();
+          return;
+        }
+        const first = focusableElements[0];
+        const last = focusableElements[focusableElements.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -65,7 +88,7 @@ export function Dialog({
     >
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-[var(--cf-backdrop)] backdrop-blur-[1px]"
         onClick={() => {
           if (closeOnBackdropClick) onClose();
         }}
@@ -78,7 +101,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="relative z-10 w-full max-w-lg rounded-[var(--cf-radius-xl)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-5 sm:p-6 shadow-[var(--cf-shadow-lg)] max-h-[90vh] overflow-y-auto"
+        className="relative z-10 w-full max-w-lg rounded-[var(--cf-radius-xl)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-5 sm:p-6 shadow-[var(--cf-shadow-lg)] max-h-[90dvh] overflow-y-auto"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">

@@ -261,23 +261,36 @@ class SupabaseBriefStore:
 
                 if brief.revision_history:
                     latest_rev = brief.revision_history[-1]
-                    rev_res = await client.post(
-                        "/project_brief_revisions",
-                        headers={"Prefer": "return=minimal"},
-                        json={
-                            "id": f"brev_{uuid4().hex[:12]}",
-                            "brief_id": brief.brief_id,
-                            "project_id": brief.project_id,
-                            "version": latest_rev.version,
-                            "revision": latest_rev.revision,
-                            "event_type": latest_rev.event_type,
-                            "overview_snapshot": latest_rev.overview_snapshot,
-                            "edited_by": owner_id,
-                            "note": latest_rev.note,
-                            "created_at": latest_rev.created_at.isoformat(),
-                        },
-                    )
-                    self._raise_for_postgrest_error(rev_res)
+                    try:
+                        rev_res = await client.post(
+                            "/project_brief_revisions",
+                            headers={"Prefer": "return=minimal"},
+                            json={
+                                "id": f"brev_{uuid4().hex[:12]}",
+                                "brief_id": brief.brief_id,
+                                "project_id": brief.project_id,
+                                "version": latest_rev.version,
+                                "revision": latest_rev.revision,
+                                "event_type": latest_rev.event_type,
+                                "overview_snapshot": latest_rev.overview_snapshot,
+                                "edited_by": owner_id,
+                                "note": latest_rev.note,
+                                "created_at": latest_rev.created_at.isoformat(),
+                            },
+                        )
+                        self._raise_for_postgrest_error(rev_res)
+                    except Exception:
+                        try:
+                            await client.delete(
+                                "/project_briefs",
+                                params={
+                                    "id": f"eq.{brief.brief_id}",
+                                    "project_id": f"eq.{brief.project_id}",
+                                },
+                            )
+                        except Exception:
+                            pass
+                        raise
 
                 return self._row_to_brief(rows[0]) if rows else brief
         except httpx.HTTPError as exc:

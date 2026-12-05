@@ -1,10 +1,21 @@
-import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
-import { PRIMARY_NAVIGATION } from "../../config/navigation";
+import {
+  FolderOpen,
+  LogOut,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { PRIMARY_NAVIGATION, type NavigationItem } from "../../config/navigation";
 import { useOptionalAuth } from "../../features/auth/AuthContext";
+import { useOptionalActiveProject } from "../../features/project-intake/ActiveProjectContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { Button } from "../components/Button";
+import { formatWorkflowStatus } from "../utils/formatters";
 
 export interface AppShellProps {
   pageTitle?: string;
@@ -23,21 +34,87 @@ export function AppShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { resolvedTheme, toggleTheme } = useTheme();
   const auth = useOptionalAuth();
+  const projectCtx = useOptionalActiveProject();
+  const location = useLocation();
+  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const searchParams = new URLSearchParams(location.search);
+  const urlProjectId = searchParams.get("projectId");
+  const urlTab = searchParams.get("tab") ?? "capture";
+  const activeProject = projectCtx?.activeProject ?? null;
+  const resolvedProjectId = urlProjectId ?? activeProject?.projectId ?? null;
 
   useEffect(() => {
     if (!mobileNavOpen) return;
+    const focusTimer = window.setTimeout(() => {
+      mobileCloseBtnRef.current?.focus();
+    }, 0);
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMobileNavOpen(false);
+        mobileMenuBtnRef.current?.focus();
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [mobileNavOpen]);
 
-  const renderNavItems = (collapsed: boolean, onNavigate?: () => void) => (
-    <nav aria-label="Primary navigation" className="flex-1 space-y-1 px-2.5 py-4">
-      {PRIMARY_NAVIGATION.map((item) => {
+  const resolveItemDestination = (item: NavigationItem): string => {
+    if (item.id === "new-project") {
+      return "/projects/new?new=1";
+    }
+    if (item.group === "workflow" && resolvedProjectId && item.tabId) {
+      return `/projects/new?projectId=${encodeURIComponent(resolvedProjectId)}&tab=${item.tabId}`;
+    }
+    return item.path;
+  };
+
+  const isItemActive = (item: NavigationItem): boolean => {
+    if (item.id === "overview") {
+      return location.pathname === "/";
+    }
+    if (item.id === "project-history") {
+      return location.pathname === "/projects";
+    }
+    if (item.id === "new-project") {
+      return (
+        location.pathname === "/projects/new" &&
+        !urlProjectId &&
+        searchParams.get("tab") === null
+      );
+    }
+    if (item.group === "workflow") {
+      if (location.pathname === item.path && item.path !== "/projects/new") {
+        return true;
+      }
+      if (location.pathname === "/projects/new" && (urlProjectId || searchParams.get("tab"))) {
+        if (item.tabId === "capture") {
+          return urlTab === "capture" || urlTab === "review";
+        }
+        return urlTab === item.tabId;
+      }
+    }
+    return false;
+  };
+
+  const renderNavGroup = (
+    items: NavigationItem[],
+    heading: string,
+    collapsed: boolean,
+    onNavigate?: () => void
+  ) => (
+    <div className="space-y-1">
+      {!collapsed && (
+        <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--cf-text-muted)]">
+          {heading}
+        </p>
+      )}
+      {items.map((item) => {
         const Icon = item.icon;
         if (!item.available) {
           return (
@@ -53,41 +130,78 @@ export function AppShell({
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {!collapsed && <span className="truncate">{item.label}</span>}
               </span>
-              {!collapsed && item.badge && (
-                <span className="rounded bg-[var(--cf-surface-muted)] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide">
-                  {item.badge}
-                </span>
-              )}
             </div>
           );
         }
 
+        const active = isItemActive(item);
+        const destination = resolveItemDestination(item);
+
         return (
-          <NavLink
+          <Link
             key={item.id}
-            to={item.path}
-            end
+            to={destination}
+            title={collapsed ? item.label : undefined}
+            aria-label={collapsed ? item.label : undefined}
+            aria-current={active ? "page" : undefined}
             onClick={onNavigate}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-[var(--cf-radius-md)] px-3 py-2 text-sm font-medium transition-colors ${
-                collapsed ? "justify-center" : ""
-              } ${
-                isActive
-                  ? "bg-[var(--cf-primary-subtle)] text-[var(--cf-primary)]"
-                  : "text-[var(--cf-text-secondary)] hover:bg-[var(--cf-surface-muted)] hover:text-[var(--cf-text-primary)]"
-              }`
-            }
+            className={`flex min-h-[2.375rem] items-center gap-3 rounded-[var(--cf-radius-md)] px-3 py-2 text-sm font-medium transition-colors ${
+              collapsed ? "justify-center" : ""
+            } ${
+              active
+                ? "bg-[var(--cf-primary-subtle)] text-[var(--cf-primary)]"
+                : "text-[var(--cf-text-secondary)] hover:bg-[var(--cf-surface-muted)] hover:text-[var(--cf-text-primary)]"
+            }`}
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             {!collapsed && <span className="truncate">{item.label}</span>}
-          </NavLink>
+          </Link>
         );
       })}
-    </nav>
+    </div>
+  );
+
+  const workspaceItems = PRIMARY_NAVIGATION.filter((i) => i.group === "workspace");
+  const workflowItems = PRIMARY_NAVIGATION.filter((i) => i.group === "workflow");
+
+  const renderNavContent = (collapsed: boolean, onNavigate?: () => void) => (
+    <div className="flex flex-1 flex-col justify-between overflow-y-auto px-2.5 py-4">
+      <nav aria-label="Primary navigation" className="space-y-5">
+        {renderNavGroup(workspaceItems, "Workspace", collapsed, onNavigate)}
+        {renderNavGroup(
+          workflowItems,
+          activeProject ? "Active Project" : "Workflow Stages",
+          collapsed,
+          onNavigate
+        )}
+      </nav>
+
+      {!collapsed && activeProject && (
+        <div className="mt-4 rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/50 p-3 text-xs">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--cf-text-muted)]">
+            Open Project
+          </p>
+          <p className="mt-1 truncate font-semibold text-[var(--cf-text-primary)]">
+            {activeProject.title}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--cf-text-secondary)]">
+            {formatWorkflowStatus(activeProject.workflowStatus)} · {activeProject.sourceCount}{" "}
+            source{activeProject.sourceCount === 1 ? "" : "s"}
+          </p>
+        </div>
+      )}
+    </div>
   );
 
   return (
     <div className="flex min-h-screen bg-[var(--cf-bg)] text-[var(--cf-text-primary)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[var(--cf-z-toast)] focus:rounded-[var(--cf-radius-md)] focus:bg-[var(--cf-primary)] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--cf-primary-foreground)]"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop Collapsible Sidebar */}
       <aside
         aria-label="Sidebar"
@@ -99,19 +213,22 @@ export function AppShell({
       >
         <div className="flex h-[var(--cf-header-height)] items-center justify-between border-b border-[var(--cf-border)] px-3">
           {!sidebarCollapsed && (
-            <div className="flex items-center gap-2.5 min-w-0">
+            <Link to="/" className="flex items-center gap-2.5 min-w-0 rounded-[var(--cf-radius-sm)]">
               <div
                 aria-hidden="true"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cf-radius-md)] bg-[var(--cf-primary)] text-xs font-bold text-[var(--cf-primary-foreground)]"
               >
                 CF
               </div>
-              <span className="truncate text-sm font-semibold tracking-tight">ClarifyFlow</span>
-            </div>
+              <span className="truncate text-sm font-semibold tracking-tight text-[var(--cf-text-primary)]">
+                ClarifyFlow
+              </span>
+            </Link>
           )}
           <Button
             variant="ghost"
             size="icon"
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!sidebarCollapsed}
             onClick={() => setSidebarCollapsed((prev) => !prev)}
@@ -124,7 +241,7 @@ export function AppShell({
           </Button>
         </div>
 
-        {renderNavItems(sidebarCollapsed)}
+        {renderNavContent(sidebarCollapsed)}
       </aside>
 
       {/* Mobile Navigation Drawer */}
@@ -132,12 +249,15 @@ export function AppShell({
         <div className="fixed inset-0 z-[var(--cf-z-drawer)] flex md:hidden" role="presentation">
           <div
             aria-hidden="true"
-            className="fixed inset-0 bg-slate-950/60"
-            onClick={() => setMobileNavOpen(false)}
+            className="fixed inset-0 bg-[var(--cf-backdrop)]"
+            onClick={() => {
+              setMobileNavOpen(false);
+              mobileMenuBtnRef.current?.focus();
+            }}
           />
           <aside
             aria-label="Mobile navigation"
-            className="relative z-10 flex w-64 max-w-[80vw] flex-col border-r border-[var(--cf-border)] bg-[var(--cf-surface)] shadow-[var(--cf-shadow-lg)]"
+            className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-[var(--cf-border)] bg-[var(--cf-surface)] shadow-[var(--cf-shadow-lg)]"
           >
             <div className="flex h-[var(--cf-header-height)] items-center justify-between border-b border-[var(--cf-border)] px-4">
               <div className="flex items-center gap-2.5">
@@ -150,43 +270,80 @@ export function AppShell({
                 <span className="text-sm font-semibold">ClarifyFlow</span>
               </div>
               <Button
+                ref={mobileCloseBtnRef}
                 variant="ghost"
                 size="icon"
                 aria-label="Close navigation menu"
-                onClick={() => setMobileNavOpen(false)}
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  mobileMenuBtnRef.current?.focus();
+                }}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
 
-            {renderNavItems(false, () => setMobileNavOpen(false))}
+            {renderNavContent(false, () => setMobileNavOpen(false))}
+
+            {auth?.session && (
+              <div className="border-t border-[var(--cf-border)] p-3 flex items-center justify-between gap-2">
+                {auth.userEmail && (
+                  <span className="truncate text-xs text-[var(--cf-text-muted)]">
+                    {auth.userEmail}
+                  </span>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Sign out"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    void auth.signOut();
+                  }}
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign Out</span>
+                </Button>
+              </div>
+            )}
           </aside>
         </div>
       )}
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-[var(--cf-z-sticky)] flex h-[var(--cf-header-height)] items-center justify-between gap-3 border-b border-[var(--cf-border)] bg-[var(--cf-surface)] px-4 sm:px-6">
+        <header className="sticky top-0 z-[var(--cf-z-sticky)] flex min-h-[var(--cf-header-height)] items-center justify-between gap-3 border-b border-[var(--cf-border)] bg-[var(--cf-surface)] px-4 py-2 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <Button
+              ref={mobileMenuBtnRef}
               variant="ghost"
               size="icon"
-              className="md:hidden"
+              className="md:hidden shrink-0"
               aria-label="Open navigation menu"
               aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen(true)}
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </Button>
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="text-sm font-semibold text-[var(--cf-text-primary)] truncate">
                 {pageTitle}
               </span>
+              {activeProject && (
+                <Link
+                  to={`/projects/new?projectId=${encodeURIComponent(activeProject.projectId)}`}
+                  title={`Open ${activeProject.title}`}
+                  className="hidden sm:inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border border-[var(--cf-border)] bg-[var(--cf-surface-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--cf-text-secondary)] hover:border-[var(--cf-primary)] hover:text-[var(--cf-text-primary)] transition-colors"
+                >
+                  <FolderOpen className="h-3 w-3 shrink-0 text-[var(--cf-primary)]" aria-hidden="true" />
+                  <span className="truncate">{activeProject.title}</span>
+                </Link>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {headerStatus}
+            <div className="hidden sm:flex items-center gap-2">{headerStatus}</div>
             {headerActions}
             {auth?.session && (
               <div className="hidden sm:flex items-center gap-2">
@@ -209,6 +366,7 @@ export function AppShell({
             <Button
               variant="ghost"
               size="icon"
+              title={resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
               aria-label={
                 resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"
               }
@@ -223,14 +381,18 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[var(--cf-content-max-width)] flex-1 px-4 py-6 sm:px-6 lg:py-8 focus:outline-none"
+        >
           {children}
         </main>
 
         <footer className="border-t border-[var(--cf-border)] bg-[var(--cf-surface)]">
-          <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 text-xs text-[var(--cf-text-muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="mx-auto flex max-w-[var(--cf-content-max-width)] flex-col gap-1 px-4 py-4 text-xs text-[var(--cf-text-muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <span>ClarifyFlow — Team Zero Dimension</span>
-            <span>Confirmed requirements remain separate from AI proposals.</span>
+            <span>Clear requirements remain separate from AI proposals and client approvals.</span>
           </div>
         </footer>
       </div>

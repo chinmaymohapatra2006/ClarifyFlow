@@ -1,6 +1,7 @@
-import { AlertTriangle, CheckCircle2, FolderOpen, PlusCircle, RefreshCw, Save, Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, FolderOpen, Info, PlusCircle, RefreshCw, Save, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalAuth } from "../auth/AuthContext";
+import { useOptionalActiveProject } from "./ActiveProjectContext";
 import { AmbiguityAnalysisPanel } from "../ambiguity/AmbiguityAnalysisPanel";
 import { useAmbiguityAnalysis } from "../ambiguity/useAmbiguityAnalysis";
 import { ProjectBriefPanel } from "../briefs/ProjectBriefPanel";
@@ -32,12 +33,15 @@ import { validateIntakeDraft, validateProjectMetadata } from "./validation";
 export function ProjectIntakeWorkspace({
   initialProjectId = null,
   initialTab = null,
+  isExplicitNew = false,
 }: {
   initialProjectId?: string | null;
   initialTab?: string | null;
+  isExplicitNew?: boolean;
 }) {
   const { notify } = useToast();
   const auth = useOptionalAuth();
+  const projectCtx = useOptionalActiveProject();
   const isSupabaseMode = auth?.storageMode === "supabase";
   const {
     draft,
@@ -80,6 +84,41 @@ export function ProjectIntakeWorkspace({
   const [sourceEditorTab, setSourceEditorTab] = useState<"written" | "meeting">("written");
   const [showProjectErrors, setShowProjectErrors] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  useEffect(() => {
+    setMainTab(resolvedInitialTab);
+  }, [resolvedInitialTab]);
+
+  useEffect(() => {
+    if (isExplicitNew) {
+      resetDraft();
+      projectCtx?.clearActiveProject();
+      setShowProjectErrors(false);
+      setMainTab("capture");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isExplicitNew]);
+
+  useEffect(() => {
+    if (!projectCtx) return;
+    if (draft.isBackendSynced) {
+      projectCtx.setActiveProject({
+        projectId: draft.project_id,
+        title: draft.metadata.title || draft.project_id,
+        category: draft.metadata.category,
+        workflowStatus: draft.workflowStatus,
+        sourceCount: draft.sources.length,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    draft.isBackendSynced,
+    draft.project_id,
+    draft.metadata.title,
+    draft.metadata.category,
+    draft.workflowStatus,
+    draft.sources.length,
+  ]);
 
   const sourcesSignature = useMemo(
     () =>
@@ -251,7 +290,7 @@ export function ProjectIntakeWorkspace({
   return (
     <div className="space-y-6">
       <div
-        className={`flex flex-col gap-3 rounded-[var(--cf-radius-lg)] border p-4 text-xs sm:flex-row sm:items-center sm:justify-between ${
+        className={`flex flex-col gap-3 rounded-[var(--cf-radius-lg)] border px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
           isSupabaseMode
             ? "border-[var(--cf-success-border)] bg-[var(--cf-success-bg)] text-[var(--cf-success-text)]"
             : "border-[var(--cf-warning-border)] bg-[var(--cf-warning-bg)] text-[var(--cf-warning-text)]"
@@ -283,6 +322,7 @@ export function ProjectIntakeWorkspace({
             disabled={isSubmitting}
             onClick={() => {
               resetDraft();
+              projectCtx?.clearActiveProject();
               setShowProjectErrors(false);
               setMainTab("capture");
             }}
@@ -304,19 +344,24 @@ export function ProjectIntakeWorkspace({
         </div>
       </div>
 
-      {/* Development-session projects loader */}
+      {/* Active Project & Switcher */}
       <Card
-        title="Development Session Projects"
-        subtitle="Load or inspect projects currently stored in the running backend."
+        title={draft.isBackendSynced ? draft.metadata.title || "Active Project" : "New Project Workspace"}
+        subtitle="Switch between saved backend projects or save your current draft to start running discovery engines."
       >
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge tone={draft.isBackendSynced ? "success" : "neutral"}>
                 {draft.isBackendSynced
                   ? `Active Backend Project: ${draft.project_id}`
                   : "Active: Unsaved Local Draft"}
               </Badge>
+              {draft.isBackendSynced && (
+                <Badge tone="neutral">
+                  {draft.sources.length} source{draft.sources.length === 1 ? "" : "s"}
+                </Badge>
+              )}
             </div>
             <Button
               variant="outline"
@@ -329,7 +374,7 @@ export function ProjectIntakeWorkspace({
             </Button>
           </div>
 
-          {sessionListLoading && <LoadingIndicator label="Loading session projects…" />}
+          {sessionListLoading && <LoadingIndicator label="Loading saved projects…" />}
           {sessionListError && (
             <ErrorState
               title="Unable to reach the backend"
@@ -365,7 +410,7 @@ export function ProjectIntakeWorkspace({
                     }}
                   >
                     <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>
+                    <span className="max-w-[16rem] truncate">
                       {item.title} ({item.source_count})
                     </span>
                   </Button>
@@ -541,6 +586,12 @@ export function ProjectIntakeWorkspace({
                 <SourceList
                   sources={draft.sources}
                   isBusy={isSubmitting}
+                  hasDownstreamResults={Boolean(
+                    extraction.runResult ||
+                      ambiguity.analysisResult ||
+                      clarifications.runResult ||
+                      projectBrief.activeBrief
+                  )}
                   onEdit={handleEditSource}
                   onRemove={async (sourceId) => {
                     const ok = await removeSource(sourceId);
@@ -551,6 +602,21 @@ export function ProjectIntakeWorkspace({
                   }}
                   onMove={moveSource}
                 />
+
+                {draft.isBackendSynced &&
+                  (extraction.runResult ||
+                    ambiguity.analysisResult ||
+                    clarifications.runResult ||
+                    projectBrief.activeBrief) && (
+                    <div className="flex items-start gap-2.5 rounded-[var(--cf-radius-md)] border border-[var(--cf-info-border)] bg-[var(--cf-info-bg)] p-3.5 text-xs text-[var(--cf-info-text)]">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <p>
+                        Editing or removing saved sources preserves your input and automatically
+                        marks existing extraction, analysis, clarification, and brief results as
+                        stale so you can refresh them when ready.
+                      </p>
+                    </div>
+                  )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--cf-radius-lg)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-4">
                   <div className="text-xs text-[var(--cf-text-secondary)]">
@@ -623,6 +689,7 @@ export function ProjectIntakeWorkspace({
                     return res;
                   }}
                   onNavigateToSources={() => setMainTab("capture")}
+                  onNavigateToAmbiguity={() => setMainTab("ambiguity")}
                 />
               </div>
             ),
@@ -797,6 +864,7 @@ export function ProjectIntakeWorkspace({
               onClick={async () => {
                 const deleted = await deleteBackendProject(draft.project_id);
                 if (deleted) {
+                  projectCtx?.clearActiveProject();
                   setDeleteDialogOpen(false);
                   setShowProjectErrors(false);
                   setMainTab("capture");

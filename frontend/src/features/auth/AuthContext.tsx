@@ -102,6 +102,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       getAccessToken: () => sessionRef.current?.access_token ?? null,
       onUnauthorized: () => {
         if (authRequired) {
+          try {
+            window.sessionStorage?.removeItem("clarifyflow_active_project_v1");
+            window.dispatchEvent(new CustomEvent("clarifyflow:session-cleared"));
+          } catch {
+            // Ignore storage/event failures in restricted contexts
+          }
           setSession(null);
           setSessionExpiredNotice("Your session has expired or is invalid. Please sign in again.");
         }
@@ -161,6 +167,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    try {
+      window.sessionStorage?.removeItem("clarifyflow_active_project_v1");
+      window.dispatchEvent(new CustomEvent("clarifyflow:session-cleared"));
+    } catch {
+      // Ignore storage/event failures in restricted contexts
+    }
+    setAuthError(null);
+    setSessionExpiredNotice(null);
     setSession(null);
   }, []);
 

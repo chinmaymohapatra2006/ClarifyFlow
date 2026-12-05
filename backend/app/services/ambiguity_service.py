@@ -5,11 +5,17 @@ from __future__ import annotations
 import asyncio
 from copy import deepcopy
 from functools import lru_cache
+from typing import Annotated
 
-from fastapi import status
+from fastapi import Depends, status
 
+from app.core.auth import AuthenticatedUser, get_current_user
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
 from app.db.base import ProjectRepository, RepositoryError
+from app.db.dependencies import get_project_repository
+from app.db.memory import InMemoryProjectRepository
+from app.db.workflow_stores import SupabaseAmbiguityRunStore
 from app.engines.ambiguity import AmbiguityDetectionEngine, AmbiguityInput
 from app.engines.extraction_prep import compute_source_fingerprint
 from app.providers.errors import (
@@ -30,7 +36,7 @@ from app.schemas.ambiguity import (
     build_engine3_handoff,
 )
 from app.schemas.extraction import build_engine2_handoff
-from app.services.extraction_service import InMemoryExtractionRunStore
+from app.services.extraction_service import ExtractionRunStore
 
 MAX_AMBIGUITY_HISTORY_PER_PROJECT = 10
 
@@ -128,10 +134,35 @@ class InMemoryAmbiguityRunStore:
         self._in_flight.clear()
 
 
+AmbiguityRunStore = InMemoryAmbiguityRunStore | SupabaseAmbiguityRunStore
+
+
 @lru_cache
-def get_ambiguity_run_store() -> InMemoryAmbiguityRunStore:
+def get_in_memory_ambiguity_run_store() -> InMemoryAmbiguityRunStore:
     """Return shared in-memory ambiguity analysis store."""
     return InMemoryAmbiguityRunStore()
+
+
+def get_ambiguity_run_store(
+    settings: Annotated[Settings, Depends(get_settings)],
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    repository: Annotated[ProjectRepository, Depends(get_project_repository)],
+) -> AmbiguityRunStore:
+    """Return memory or RLS-enforced Supabase ambiguity run store."""
+    if settings.storage_backend == "memory" or isinstance(
+        repository, InMemoryProjectRepository
+    ):
+        return get_in_memory_ambiguity_run_store()
+
+    if not settings.supabase_url or not settings.supabase_publishable_key:
+        raise RuntimeError("Supabase persistence configuration is incomplete.")
+
+    return SupabaseAmbiguityRunStore(
+        supabase_url=settings.supabase_url,
+        publishable_key=settings.supabase_publishable_key,
+        access_token=current_user.access_token,
+        timeout_seconds=settings.supabase_timeout_seconds,
+    )
 
 
 class AmbiguityService:
@@ -141,9 +172,9 @@ class AmbiguityService:
         self,
         *,
         repository: ProjectRepository,
-        extraction_run_store: InMemoryExtractionRunStore,
+        extraction_run_store: ExtractionRunStore,
         provider_manager: AIProviderManager,
-        ambiguity_run_store: InMemoryAmbiguityRunStore,
+        ambiguity_run_store: AmbiguityRunStore,
     ) -> None:
         self._repository = repository
         self._extraction_run_store = extraction_run_store

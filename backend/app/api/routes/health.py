@@ -2,12 +2,11 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel
 
-from app.core.auth import verify_supabase_access_token
+from app.core.auth import _extract_bearer_token, verify_supabase_access_token
 from app.core.config import Settings, get_settings
-from app.core.exceptions import AppError
 from app.schemas.health import HealthResponse
 
 router = APIRouter(tags=["health"])
@@ -32,6 +31,17 @@ class AIHealthStatusResponse(BaseModel):
     fallback_enabled: bool
     mock_mode: bool
     live_verified: bool = False
+
+
+class ReadinessResponse(BaseModel):
+    """Non-sensitive service readiness summary for runtime configuration diagnostics."""
+
+    status: Literal["ready", "degraded"]
+    environment: str
+    storage_backend: Literal["memory", "supabase"]
+    auth_configured: bool
+    ai_primary_provider: Literal["gemini", "groq", "mock"]
+    rate_limit_enabled: bool
 
 
 @router.get("/health", response_model=HealthResponse, summary="Service health check")
@@ -62,6 +72,30 @@ async def get_storage_mode(
 
 
 @router.get(
+    "/health/ready",
+    response_model=ReadinessResponse,
+    summary="Runtime readiness diagnostics without leaking secrets",
+)
+async def get_readiness(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ReadinessResponse:
+    """Report non-sensitive runtime readiness status for storage, auth, and rate limiting."""
+    auth_ok = (
+        True
+        if settings.storage_backend == "memory"
+        else bool(settings.supabase_url and settings.supabase_publishable_key)
+    )
+    return ReadinessResponse(
+        status="ready" if auth_ok else "degraded",
+        environment=settings.environment,
+        storage_backend=settings.storage_backend,
+        auth_configured=auth_ok,
+        ai_primary_provider=settings.ai_primary_provider,
+        rate_limit_enabled=settings.rate_limit_enabled,
+    )
+
+
+@router.get(
     "/health/ai",
     response_model=AIHealthStatusResponse,
     summary="Safe AI provider configuration diagnostics",
@@ -72,13 +106,7 @@ async def get_ai_health(
 ) -> AIHealthStatusResponse:
     """Report AI configuration state without exposing API keys or spending tokens."""
     if settings.environment in {"production", "staging"}:
-        if not authorization or not authorization.lower().startswith("bearer "):
-            raise AppError(
-                "Authentication required for AI diagnostics in non-development environments.",
-                code="UNAUTHORIZED",
-                status_code=status.HTTP_401_UNAUTHORIZED,
-            )
-        token = authorization.split(" ", 1)[1].strip()
+        token = _extract_bearer_token(authorization)
         await verify_supabase_access_token(token, settings)
 
     def is_configured(kind: str | None) -> bool:

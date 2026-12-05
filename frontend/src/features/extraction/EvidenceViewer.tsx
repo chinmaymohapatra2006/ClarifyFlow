@@ -1,6 +1,7 @@
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "../../shared/components/Badge";
+import { formatSourceType, formatVerificationStatus } from "../../shared/utils/formatters";
 import type { ExtractionEvidenceItem } from "../../types/contracts";
 import type { IntakeSourceRecord } from "../project-intake/types";
 import { resolveEvidenceAnchor } from "./evidenceAnchor";
@@ -16,9 +17,9 @@ export function AnchoredQuoteView({
 
   if (resolved.anchored) {
     return (
-      <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--cf-text-secondary)]">
+      <p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-[var(--cf-text-secondary)]">
         {resolved.before}
-        <mark className="rounded bg-amber-200/75 px-0.5 font-medium text-slate-900 dark:bg-amber-400/35 dark:text-amber-100">
+        <mark className="rounded bg-[var(--cf-highlight-bg)] px-1 py-0.5 font-medium text-[var(--cf-highlight-text)]">
           {resolved.match}
         </mark>
         {resolved.after}
@@ -150,12 +151,12 @@ export function EvidenceListView({
                   evItem.evidence_origin === "freelancer_meeting_notes" ? "warning" : "neutral"
                 }
               >
-                {evItem.source_type}
+                {formatSourceType(evItem.source_type)}
               </Badge>
               <Badge tone={evItem.is_ambiguous_occurrence ? "warning" : "success"}>
                 {evItem.is_ambiguous_occurrence
                   ? "Evidence needs review"
-                  : evItem.evidence.verification_status}
+                  : formatVerificationStatus(evItem.evidence.verification_status)}
               </Badge>
               {evItem.evidence_origin === "freelancer_meeting_notes" && (
                 <span className="text-[var(--cf-warning-text)]">

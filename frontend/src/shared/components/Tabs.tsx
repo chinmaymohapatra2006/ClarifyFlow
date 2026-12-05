@@ -87,7 +87,7 @@ export function Tabs({
               disabled={item.disabled}
               onClick={() => selectTab(item.id)}
               onKeyDown={(event) => handleKeyDown(event, enabledIndex)}
-              className={`-mb-px border-b-2 px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`-mb-px min-h-[2.5rem] border-b-2 px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                 isSelected
                   ? "border-[var(--cf-primary)] text-[var(--cf-primary)]"
                   : "border-transparent text-[var(--cf-text-muted)] hover:border-[var(--cf-border-strong)] hover:text-[var(--cf-text-primary)]"

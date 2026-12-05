@@ -456,12 +456,25 @@ class SupabaseReconciliationStore:
                 )
                 self._raise_for_postgrest_error(r_res)
                 if p_rows:
-                    p_res = await client.post(
-                        "/reconciliation_proposals",
-                        headers={"Prefer": "return=minimal"},
-                        json=p_rows,
-                    )
-                    self._raise_for_postgrest_error(p_res)
+                    try:
+                        p_res = await client.post(
+                            "/reconciliation_proposals",
+                            headers={"Prefer": "return=minimal"},
+                            json=p_rows,
+                        )
+                        self._raise_for_postgrest_error(p_res)
+                    except Exception:
+                        try:
+                            await client.delete(
+                                "/reconciliation_runs",
+                                params={
+                                    "id": f"eq.{run.reconciliation_run_id}",
+                                    "project_id": f"eq.{run.project_id}",
+                                },
+                            )
+                        except Exception:
+                            pass
+                        raise
                 return deepcopy(run)
         except httpx.HTTPError as exc:
             logger.warning("Supabase save reconciliation run error: %s", type(exc).__name__)
@@ -491,6 +504,7 @@ class SupabaseReconciliationStore:
                     "/reconciliation_proposals",
                     params={
                         "reconciliation_run_id": f"eq.{row['id']}",
+                        "project_id": f"eq.{project_id}",
                         "order": "created_at.asc",
                         "select": "*",
                     },

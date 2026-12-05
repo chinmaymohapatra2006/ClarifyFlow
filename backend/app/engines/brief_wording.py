@@ -191,7 +191,7 @@ async def apply_optional_ai_wording(
 
     sanitized = sanitize_source_text(json.dumps(structured_payload, ensure_ascii=False))
     ai_request = prompt_template.build_request(
-        [{"source_id": brief.project_id, "content": sanitized}],
+        [(brief.project_id, sanitized)],
         context_metadata={
             "project_id": brief.project_id,
             "project_category": brief.project_category,

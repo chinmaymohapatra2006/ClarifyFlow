@@ -17,6 +17,13 @@ import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
 import { EmptyState, ErrorState, LoadingIndicator } from "../../shared/components/Feedback";
+import {
+  formatApprovalState,
+  formatConfirmationState,
+  formatDecisionOwner,
+  formatDecisionStatus,
+  formatSourceType,
+} from "../../shared/utils/formatters";
 import type {
   AmbiguityAnalysisResult,
   ClarificationQuestion,
@@ -736,7 +743,7 @@ export function ClarificationWorkspacePanel({
                           <Badge tone="neutral">{groupLabel}</Badge>
                           <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
                           <Badge tone="neutral">
-                            Approval: {q.approval_state ?? "not_approved"}
+                            Approval: {formatApprovalState(q.approval_state)}
                           </Badge>
                           {q.decision_owner === "developer_proposes" && (
                             <Badge tone="warning">
@@ -781,8 +788,8 @@ export function ClarificationWorkspacePanel({
                             </div>
                           </div>
                         ) : (
-                          <div className="space-y-1">
-                            <h3 className="text-base font-semibold text-[var(--cf-text-primary)]">
+                          <div className="space-y-1.5 pt-1">
+                            <h3 className="cf-prose-width break-words text-base sm:text-lg font-semibold leading-snug text-[var(--cf-text-primary)]">
                               {q.question_text}
                             </h3>
                             {q.original_question_text &&
@@ -854,16 +861,17 @@ export function ClarificationWorkspacePanel({
                     </div>
 
                     {/* Metadata Line */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--cf-text-muted)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cf-border)] pt-2.5 text-xs text-[var(--cf-text-muted)]">
                       <span>
                         Requirements:{" "}
                         {(q.related_requirement_ids ?? [q.related_requirement_id]).join(", ")} ·
                         Issues: {(q.related_issue_ids ?? []).join(", ") || "None"}
                       </span>
                       <span>
-                        Owner: <strong>{q.decision_owner ?? "unassigned"}</strong> · Status:{" "}
-                        {decision?.decision_status ?? "unresolved"} · Confirmation:{" "}
-                        {q.client_confirmation ?? "unverified"} · Responses: {responses.length}
+                        Owner: <strong>{formatDecisionOwner(q.decision_owner)}</strong> · Status:{" "}
+                        {formatDecisionStatus(decision?.decision_status)} · Confirmation:{" "}
+                        {formatConfirmationState(q.client_confirmation)} · Responses:{" "}
+                        {responses.length}
                       </span>
                     </div>
 
@@ -1086,17 +1094,17 @@ export function ClarificationWorkspacePanel({
                                   <div className="flex flex-wrap items-center justify-between gap-2 font-medium text-[var(--cf-text-primary)]">
                                     <span>
                                       {resp.response_id} · By: {resp.responded_by} · Channel:{" "}
-                                      {resp.response_source_type ?? "written_message"}
+                                      {formatSourceType(resp.response_source_type ?? "written_message")}
                                     </span>
                                     <span>
-                                      Confirmation: {resp.client_confirmation ?? "unverified"} ·
-                                      Approval: {resp.approval_state ?? "not_approved"}
+                                      Confirmation: {formatConfirmationState(resp.client_confirmation)} ·
+                                      Approval: {formatApprovalState(resp.approval_state)}
                                     </span>
                                   </div>
                                   {resp.selected_option && (
                                     <p className="mt-1 text-[var(--cf-text-secondary)]">
-                                      Option: {resp.selected_option} (Owner:{" "}
-                                      {resp.decision_owner ?? "unassigned"})
+                                      Option: {resp.selected_option.replace(/_/g, " ")} (Owner:{" "}
+                                      {formatDecisionOwner(resp.decision_owner)})
                                     </p>
                                   )}
                                   {resp.proposal_text && (

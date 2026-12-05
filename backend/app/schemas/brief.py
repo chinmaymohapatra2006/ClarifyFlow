@@ -521,6 +521,14 @@ class BriefUpdateRequest(BaseModel):
         if self.project_objectives is not None:
             cleaned = [obj.strip() for obj in self.project_objectives if obj.strip()]
             self.project_objectives = cleaned
+        if self.section_notes is not None:
+            if len(self.section_notes) > 20:
+                raise ValueError("At most 20 section notes may be submitted in a single update.")
+            for key, note in self.section_notes.items():
+                if not isinstance(key, str) or not key.strip() or len(key.strip()) > 64:
+                    raise ValueError("Section note keys must be non-empty strings up to 64 chars.")
+                if len(note) > 2000:
+                    raise ValueError("Each section note must be 2000 characters or fewer.")
         return self
 
 

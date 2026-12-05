@@ -6,11 +6,18 @@ import asyncio
 from copy import deepcopy
 from datetime import UTC, datetime
 from functools import lru_cache
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import status
+from fastapi import Depends, status
 
+from app.core.auth import AuthenticatedUser, get_current_user
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
+from app.db.base import ProjectRepository
+from app.db.dependencies import get_project_repository
+from app.db.memory import InMemoryProjectRepository
+from app.db.workflow_stores import SupabaseWorkflowLedger
 from app.schemas.workflow import (
     VALID_STAGE_TRANSITIONS,
     WorkflowRunRecord,
@@ -169,6 +176,37 @@ class InMemoryWorkflowLedger:
                         }
                     )
 
+    def release_aborted_operation_sync(
+        self,
+        *,
+        owner_id: str,
+        project_id: str,
+        op_id: str,
+        error_code: str = "REQUEST_CANCELLED",
+        error_message: str = "Workflow operation was interrupted or cancelled before completion.",
+    ) -> None:
+        """Non-yielding cleanup executed on asyncio.CancelledError to prevent deadlocked locks."""
+        key = (owner_id, project_id)
+        active = self._active.get(key)
+        if active is not None and active[2] == op_id:
+            self._active.pop(key, None)
+
+        bucket = self._runs.get(key, [])
+        now = datetime.now(UTC)
+        for idx, item in enumerate(bucket):
+            if item.run_id == op_id and item.status == "running":
+                duration_ms = max(0, int((now - item.started_at).total_seconds() * 1000))
+                bucket[idx] = item.model_copy(
+                    update={
+                        "status": "failed",
+                        "completed_at": now,
+                        "duration_ms": duration_ms,
+                        "error_code": error_code,
+                        "error_message": error_message,
+                        "is_current": False,
+                    }
+                )
+
     async def record_direct_failure(
         self,
         *,
@@ -228,7 +266,32 @@ class InMemoryWorkflowLedger:
             return None
 
 
+WorkflowLedger = InMemoryWorkflowLedger | SupabaseWorkflowLedger
+
+
 @lru_cache
-def get_workflow_ledger() -> InMemoryWorkflowLedger:
-    """Return shared workflow execution ledger."""
+def get_in_memory_workflow_ledger() -> InMemoryWorkflowLedger:
+    """Return shared in-memory workflow execution ledger."""
     return InMemoryWorkflowLedger()
+
+
+def get_workflow_ledger(
+    settings: Annotated[Settings, Depends(get_settings)],
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    repository: Annotated[ProjectRepository, Depends(get_project_repository)],
+) -> WorkflowLedger:
+    """Return memory or RLS-enforced Supabase workflow execution ledger."""
+    if settings.storage_backend == "memory" or isinstance(
+        repository, InMemoryProjectRepository
+    ):
+        return get_in_memory_workflow_ledger()
+
+    if not settings.supabase_url or not settings.supabase_publishable_key:
+        raise RuntimeError("Supabase persistence configuration is incomplete.")
+
+    return SupabaseWorkflowLedger(
+        supabase_url=settings.supabase_url,
+        publishable_key=settings.supabase_publishable_key,
+        access_token=current_user.access_token,
+        timeout_seconds=settings.supabase_timeout_seconds,
+    )

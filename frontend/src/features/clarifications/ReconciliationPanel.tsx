@@ -13,6 +13,11 @@ import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
 import { EmptyState } from "../../shared/components/Feedback";
+import {
+  formatApprovalState,
+  formatConfirmationState,
+  formatDecisionOwner,
+} from "../../shared/utils/formatters";
 import type {
   AnswerCompleteness,
   ProposalChangeType,
@@ -151,7 +156,9 @@ export function ReconciliationPanel({
                     <Badge tone="neutral">
                       Addresses question: {interp.addresses_question ? "Yes" : "No"}
                     </Badge>
-                    <Badge tone="neutral">Owner effect: {interp.decision_ownership_effect}</Badge>
+                    <Badge tone="neutral">
+                      Owner effect: {formatDecisionOwner(interp.decision_ownership_effect)}
+                    </Badge>
                     <Badge tone="warning">Human review required</Badge>
                   </div>
 
@@ -274,8 +281,12 @@ export function ReconciliationPanel({
                     </span>
                     <Badge tone="neutral">{CHANGE_TYPE_LABELS[prop.change_type]}</Badge>
                     <Badge tone={revMeta.tone}>{revMeta.label}</Badge>
-                    <Badge tone="neutral">Approval: {prop.approval_state}</Badge>
-                    <Badge tone="neutral">Confirmation: {prop.client_confirmation}</Badge>
+                    <Badge tone="neutral">
+                      Approval: {formatApprovalState(prop.approval_state)}
+                    </Badge>
+                    <Badge tone="neutral">
+                      Confirmation: {formatConfirmationState(prop.client_confirmation)}
+                    </Badge>
                     {prop.is_stale && <Badge tone="error">Stale</Badge>}
                   </div>
 
@@ -396,7 +407,7 @@ export function ReconciliationPanel({
                   </span>
                   <Badge tone="warning">
                     <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                    <span>Approval: {req.approval_state}</span>
+                    <span>Approval: {formatApprovalState(req.approval_state)}</span>
                   </Badge>
                 </div>
                 <p className="font-semibold text-[var(--cf-text-primary)]">{req.title}</p>

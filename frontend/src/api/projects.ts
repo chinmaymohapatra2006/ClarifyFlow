@@ -139,7 +139,7 @@ export function extractProjectRequirements(
     {
       method: "POST",
       signal,
-      timeoutMs: 35000,
+      timeoutMs: 50000,
     }
   );
 }
@@ -166,7 +166,7 @@ export function analyzeProjectAmbiguity(
     {
       method: "POST",
       signal,
-      timeoutMs: 35000,
+      timeoutMs: 50000,
     }
   );
 }
@@ -195,7 +195,7 @@ export function generateProjectClarifications(
       method: "POST",
       body: options ?? {},
       signal,
-      timeoutMs: 35000,
+      timeoutMs: 50000,
     }
   );
 }
@@ -271,7 +271,7 @@ export function reconcileClarificationQuestion(
       method: "POST",
       body: options ?? {},
       signal,
-      timeoutMs: 35000,
+      timeoutMs: 50000,
     }
   );
 }
@@ -330,7 +330,7 @@ export function generateProjectBrief(
       method: "POST",
       body: payload ?? { use_ai_wording: false, force_regenerate: false },
       signal,
-      timeoutMs: 35000,
+      timeoutMs: 50000,
     }
   );
 }
@@ -435,7 +435,7 @@ export function runWorkflowStep(
       method: "POST",
       body: payload ?? {},
       signal,
-      timeoutMs: 40000,
+      timeoutMs: 55000,
     }
   );
 }

@@ -61,6 +61,17 @@ class Settings(BaseSettings):
     workflow_max_active_operations: int = Field(default=3, ge=1, le=20)
     workflow_allow_optional_ai_wording: bool = Field(default=True)
 
+    # HTTP security, body limits, and single-instance rate-limiting controls
+    enable_api_docs: bool | None = Field(default=None)
+    max_request_body_bytes: int = Field(default=262144, ge=4096, le=5242880)
+    rate_limit_enabled: bool = Field(default=True)
+    ai_rate_limit_max_requests: int = Field(default=20, ge=1, le=1000)
+    ai_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    write_rate_limit_max_requests: int = Field(default=60, ge=1, le=5000)
+    write_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    read_rate_limit_max_requests: int = Field(default=180, ge=1, le=10000)
+    read_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: str | list[str]) -> list[str]:
@@ -109,7 +120,23 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Mock AI provider cannot be enabled in production or staging environments."
             )
+        if self.environment in {"production", "staging"}:
+            if not self.cors_origins or any(origin == "*" for origin in self.cors_origins):
+                raise ValueError(
+                    "Wildcard or empty CORS_ORIGINS is not permitted in production or staging."
+                )
+            if self.supabase_url and not self.supabase_url.lower().startswith("https://"):
+                raise ValueError(
+                    "SUPABASE_URL must use HTTPS in production or staging environments."
+                )
         return self
+
+    @property
+    def resolved_docs_enabled(self) -> bool:
+        """Disable OpenAPI/Swagger UI in production unless explicitly enabled."""
+        if self.enable_api_docs is not None:
+            return self.enable_api_docs
+        return self.environment != "production"
 
 
 @lru_cache

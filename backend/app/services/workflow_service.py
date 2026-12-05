@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -17,8 +18,8 @@ from app.db.clarification_store import ClarificationStore
 from app.db.reconciliation_store import ReconciliationStore
 from app.engines.extraction_prep import compute_source_fingerprint
 from app.orchestration.workflow_ledger import (
-    InMemoryWorkflowLedger,
-    get_workflow_ledger,
+    WorkflowLedger,
+    get_in_memory_workflow_ledger,
     validate_stage_transition,
 )
 from app.schemas.brief import BriefGenerateRequest
@@ -72,7 +73,7 @@ class WorkflowService:
         ambiguity_service: AmbiguityService | None = None,
         clarification_service: ClarificationService | None = None,
         brief_service: BriefService | None = None,
-        ledger: InMemoryWorkflowLedger | None = None,
+        ledger: WorkflowLedger | None = None,
         settings: Settings | None = None,
     ) -> None:
         self._repository = repository
@@ -85,7 +86,7 @@ class WorkflowService:
         self._ambiguity_service = ambiguity_service
         self._clarification_service = clarification_service
         self._brief_service = brief_service
-        self._ledger = ledger or get_workflow_ledger()
+        self._ledger = ledger or get_in_memory_workflow_ledger()
         self._settings = settings or get_settings()
 
     @staticmethod
@@ -1081,6 +1082,19 @@ class WorkflowService:
                 res_stale,
             )
             return run_id, result_obj
+        except asyncio.CancelledError:
+            self._ledger.release_aborted_operation_sync(
+                owner_id=owner_id,
+                project_id=project_id,
+                op_id=op_id,
+            )
+            logger.warning(
+                "Workflow step cancelled project_id=%s stage=%s op_id=%s",
+                project_id,
+                stage,
+                op_id,
+            )
+            raise
         except AppError as exc:
             await self._ledger.fail_operation(
                 owner_id=owner_id,

@@ -2,6 +2,7 @@
   /* Semantic Surface & Text Colors (Light Theme) */
   --cf-bg: #f8fafc;
   --cf-surface: #ffffff;
+  --cf-surface-elevated: #ffffff;
   --cf-surface-muted: #f1f5f9;
   --cf-surface-hover: #f8fafc;
   --cf-border: #e2e8f0;
@@ -16,6 +17,7 @@
   --cf-primary-hover: #312e81;
   --cf-primary-subtle: #eef2ff;
   --cf-primary-foreground: #ffffff;
+  --cf-secondary-accent: #0f766e;
 
   /* Semantic Status Colors */
   --cf-success-bg: #ecfdf5;
@@ -36,14 +38,21 @@
   --cf-info-text: #1e40af;
   --cf-info-border: #bfdbfe;
 
+  /* Evidence Highlight & Backdrop */
+  --cf-highlight-bg: #fef08a;
+  --cf-highlight-text: #0f172a;
+  --cf-backdrop: rgb(15 23 42 / 0.6);
+
   /* Typography */
   --cf-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
+  --cf-reading-width: 68ch;
 
   /* Layout & Spacing */
   --cf-sidebar-width: 15.5rem;
   --cf-sidebar-collapsed-width: 4.25rem;
   --cf-header-height: 3.75rem;
+  --cf-content-max-width: 72rem;
 
   /* Border Radii */
   --cf-radius-sm: 0.375rem;
@@ -72,6 +81,7 @@
 :root[data-theme="dark"] {
   --cf-bg: #0b1120;
   --cf-surface: #111827;
+  --cf-surface-elevated: #162032;
   --cf-surface-muted: #1e293b;
   --cf-surface-hover: #1f2937;
   --cf-border: #1e293b;
@@ -85,6 +95,7 @@
   --cf-primary-hover: #4338ca;
   --cf-primary-subtle: #1e1b4b;
   --cf-primary-foreground: #ffffff;
+  --cf-secondary-accent: #2dd4bf;
 
   --cf-success-bg: #064e3b;
   --cf-success-text: #a7f3d0;
@@ -103,6 +114,10 @@
   --cf-info-bg: #172554;
   --cf-info-text: #bfdbfe;
   --cf-info-border: #1e3a8a;
+
+  --cf-highlight-bg: rgb(251 191 36 / 0.3);
+  --cf-highlight-text: #fef3c7;
+  --cf-backdrop: rgb(2 6 23 / 0.72);
 
   --cf-focus-ring: #818cf8;
 }

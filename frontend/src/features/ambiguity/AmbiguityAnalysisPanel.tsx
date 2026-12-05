@@ -13,6 +13,7 @@ import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
 import { EmptyState, ErrorState, LoadingIndicator } from "../../shared/components/Feedback";
 import { StatusBadge } from "../../shared/components/StatusBadge";
+import { formatApprovalState, formatReviewStatus } from "../../shared/utils/formatters";
 import type {
   AmbiguityAnalysisResult,
   ConflictIssue,
@@ -94,7 +95,7 @@ function AssessmentCard({
             <StatusBadge status={item.classification} />
             <Badge tone={priMeta.tone}>{priMeta.label}</Badge>
             <StatusBadge status="pending_review" />
-            <Badge tone="neutral">Approval: {item.approval_state}</Badge>
+            <Badge tone="neutral">Approval: {formatApprovalState(item.approval_state)}</Badge>
             {item.is_explicit_exclusion && <Badge tone="error">Explicit exclusion</Badge>}
             {item.is_tentative && <Badge tone="warning">Tentative idea</Badge>}
             {item.has_conflict && <StatusBadge status="conflict" />}
@@ -106,8 +107,12 @@ function AssessmentCard({
             )}
           </div>
 
-          <h3 className="text-base font-semibold text-[var(--cf-text-primary)]">{item.title}</h3>
-          <p className="text-sm text-[var(--cf-text-secondary)]">{item.description}</p>
+          <h3 className="break-words text-base font-semibold text-[var(--cf-text-primary)]">
+            {item.title}
+          </h3>
+          <p className="cf-prose-width break-words text-sm leading-relaxed text-[var(--cf-text-secondary)]">
+            {item.description}
+          </p>
           <p className="text-xs text-[var(--cf-text-primary)]">
             <span className="font-semibold">Classification reason:</span> {item.reason}
           </p>
@@ -153,15 +158,16 @@ function AssessmentCard({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--cf-text-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cf-border)] pt-2.5 text-xs text-[var(--cf-text-muted)]">
         <span>
-          Review: {item.review_status} · Approval: {item.approval_state}
+          Review: {formatReviewStatus(item.review_status)} · Approval:{" "}
+          {formatApprovalState(item.approval_state)}
           {item.related_conflict_ids.length > 0
             ? ` · Conflicts: ${item.related_conflict_ids.join(", ")}`
             : ""}
         </span>
         <span>
-          Sources: {item.source_ids.join(", ") || "None"} · Actor: {item.stated_actor}
+          Sources: {item.source_ids.join(", ") || "None"} · Stated by: {item.stated_actor}
         </span>
       </div>
 
@@ -196,21 +202,28 @@ function MissingDecisionCard({ issue }: { issue: MissingDecisionIssue }) {
         )}
         {issue.is_conditional && <Badge tone="warning">Conditional</Badge>}
         <Badge tone="neutral">{OWNER_LABELS[issue.suggested_decision_owner]}</Badge>
-        <Badge tone="neutral">Approval: {issue.approval_state}</Badge>
+        <Badge tone="neutral">Approval: {formatApprovalState(issue.approval_state)}</Badge>
         {issue.developer_can_recommend && (
           <Badge tone="neutral">Developer option allowed</Badge>
         )}
       </div>
 
-      <h3 className="text-base font-semibold text-[var(--cf-text-primary)]">{issue.title}</h3>
-      <p className="text-sm text-[var(--cf-text-secondary)]">{issue.reason}</p>
+      <h3 className="break-words text-base font-semibold text-[var(--cf-text-primary)]">
+        {issue.title}
+      </h3>
+      <p className="cf-prose-width break-words text-sm leading-relaxed text-[var(--cf-text-secondary)]">
+        {issue.reason}
+      </p>
       <p className="text-xs text-[var(--cf-text-muted)]">
         <span className="font-semibold">Priority rationale:</span> {issue.priority_reason}
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cf-border)] pt-2 text-xs text-[var(--cf-text-muted)]">
         <span>Triggered by: {issue.related_requirement_ids.join(", ")}</span>
-        <span>No fabricated client quote (analysis-discovered gap) · Status: {issue.workflow_status}</span>
+        <span>
+          No fabricated client quote (analysis-discovered gap) ·{" "}
+          {issue.workflow_status.replace(/_/g, " ")}
+        </span>
       </div>
     </article>
   );
@@ -237,7 +250,7 @@ function ConflictCard({
           </span>
           <StatusBadge status="conflict" />
           <Badge tone={priMeta.tone}>{priMeta.label}</Badge>
-          <Badge tone="neutral">{conflict.conflict_type}</Badge>
+          <Badge tone="neutral">{conflict.conflict_type.replace(/_/g, " ")}</Badge>
           {conflict.conflict_status && (
             <Badge
               tone={conflict.conflict_status === "definite_contradiction" ? "error" : "warning"}
@@ -475,30 +488,84 @@ export function AmbiguityAnalysisPanel({
       {analysisResult && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-3">
-              <p className="text-xs text-[var(--cf-text-muted)]">Confirmed</p>
-              <p className="text-xl font-semibold text-[var(--cf-success-text)]">
+            <button
+              type="button"
+              onClick={() =>
+                setViewFilter((prev) => (prev === "confirmed" ? "all" : "confirmed"))
+              }
+              aria-pressed={viewFilter === "confirmed"}
+              className={`rounded-[var(--cf-radius-md)] border p-3 text-left transition-colors cursor-pointer ${
+                viewFilter === "confirmed"
+                  ? "border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]/40"
+                  : "border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-hover)]"
+              }`}
+            >
+              <p className="text-xs font-medium text-[var(--cf-text-muted)]">
+                Confirmed (In Sources)
+              </p>
+              <p className="mt-0.5 text-xl font-semibold text-[var(--cf-info-text)]">
                 {analysisResult.summary.confirmed_count}
               </p>
-            </div>
-            <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-3">
-              <p className="text-xs text-[var(--cf-text-muted)]">Unclear</p>
-              <p className="text-xl font-semibold text-[var(--cf-warning-text)]">
+              <p className="mt-0.5 text-[11px] text-[var(--cf-text-muted)]">
+                Clear wording; still unapproved
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewFilter((prev) => (prev === "unclear" ? "all" : "unclear"))}
+              aria-pressed={viewFilter === "unclear"}
+              className={`rounded-[var(--cf-radius-md)] border p-3 text-left transition-colors cursor-pointer ${
+                viewFilter === "unclear"
+                  ? "border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]/40"
+                  : "border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-hover)]"
+              }`}
+            >
+              <p className="text-xs font-medium text-[var(--cf-text-muted)]">Unclear</p>
+              <p className="mt-0.5 text-xl font-semibold text-[var(--cf-warning-text)]">
                 {analysisResult.summary.unclear_count}
               </p>
-            </div>
-            <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-3">
-              <p className="text-xs text-[var(--cf-text-muted)]">Missing Decisions</p>
-              <p className="text-xl font-semibold text-[var(--cf-text-primary)]">
+              <p className="mt-0.5 text-[11px] text-[var(--cf-text-muted)]">
+                Stated, but vague or incomplete
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewFilter((prev) => (prev === "missing" ? "all" : "missing"))}
+              aria-pressed={viewFilter === "missing"}
+              className={`rounded-[var(--cf-radius-md)] border p-3 text-left transition-colors cursor-pointer ${
+                viewFilter === "missing"
+                  ? "border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]/40"
+                  : "border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-hover)]"
+              }`}
+            >
+              <p className="text-xs font-medium text-[var(--cf-text-muted)]">Missing Decisions</p>
+              <p className="mt-0.5 text-xl font-semibold text-[var(--cf-text-primary)]">
                 {analysisResult.summary.missing_count}
               </p>
-            </div>
-            <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-3">
-              <p className="text-xs text-[var(--cf-text-muted)]">Conflicts</p>
-              <p className="text-xl font-semibold text-[var(--cf-danger-text)]">
+              <p className="mt-0.5 text-[11px] text-[var(--cf-text-muted)]">
+                Required choices not provided
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setViewFilter((prev) => (prev === "conflicts" ? "all" : "conflicts"))
+              }
+              aria-pressed={viewFilter === "conflicts"}
+              className={`rounded-[var(--cf-radius-md)] border p-3 text-left transition-colors cursor-pointer ${
+                viewFilter === "conflicts"
+                  ? "border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]/40"
+                  : "border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-hover)]"
+              }`}
+            >
+              <p className="text-xs font-medium text-[var(--cf-text-muted)]">Conflicts</p>
+              <p className="mt-0.5 text-xl font-semibold text-[var(--cf-danger-text)]">
                 {analysisResult.summary.conflict_count}
               </p>
-            </div>
+              <p className="mt-0.5 text-[11px] text-[var(--cf-text-muted)]">
+                Contradictory source statements
+              </p>
+            </button>
           </div>
 
           <Card>
@@ -588,9 +655,14 @@ export function AmbiguityAnalysisPanel({
           {(viewFilter === "all" || viewFilter === "conflicts") &&
             filteredConflicts.length > 0 && (
               <section aria-label="Conflicts section" className="space-y-3">
-                <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
-                  Source Contradictions & Conflicts ({filteredConflicts.length})
-                </h3>
+                <div>
+                  <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
+                    Source Contradictions &amp; Conflicts ({filteredConflicts.length})
+                  </h3>
+                  <p className="text-xs text-[var(--cf-text-muted)]">
+                    Statements across sources disagree; neither version is automatically chosen.
+                  </p>
+                </div>
                 {filteredConflicts.map((conf) => (
                   <ConflictCard
                     key={conf.conflict_id}
@@ -603,14 +675,19 @@ export function AmbiguityAnalysisPanel({
 
           {(viewFilter === "all" || viewFilter === "missing") && (
             <section aria-label="Missing decisions section" className="space-y-3">
-              <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
-                Missing Decisions & Clarification Topics ({filteredMissing.length})
-              </h3>
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
+                  Missing Decisions &amp; Clarification Topics ({filteredMissing.length})
+                </h3>
+                <p className="text-xs text-[var(--cf-text-muted)]">
+                  Required project decisions not yet specified in any client source.
+                </p>
+              </div>
               {filteredMissing.length === 0 ? (
                 <Card>
                   <EmptyState
                     title="No missing decisions detected for the active filter"
-                    description="Relevant scope decisions appear resolved or filtered out."
+                    description="No missing decisions matched this filter in the current analysis. This does not mean the entire project is client-approved."
                   />
                 </Card>
               ) : (
@@ -625,9 +702,15 @@ export function AmbiguityAnalysisPanel({
             viewFilter === "confirmed" ||
             viewFilter === "unclear") && (
             <section aria-label="Requirement assessments section" className="space-y-3">
-              <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
-                Requirement Assessments ({filteredAssessments.length})
-              </h3>
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
+                  Requirement Assessments ({filteredAssessments.length})
+                </h3>
+                <p className="text-xs text-[var(--cf-text-muted)]">
+                  Confirmed requirements are clear in the sources (not yet client-approved);
+                  Unclear requirements need sharper criteria or scope boundaries.
+                </p>
+              </div>
               {filteredAssessments.length === 0 ? (
                 <Card>
                   <EmptyState

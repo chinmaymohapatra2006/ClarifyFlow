@@ -3,7 +3,9 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
+  FileText,
   Pencil,
+  PhoneCall,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -12,29 +14,22 @@ import { Button } from "../../../shared/components/Button";
 import { Card } from "../../../shared/components/Card";
 import { Dialog } from "../../../shared/components/Dialog";
 import { EmptyState } from "../../../shared/components/Feedback";
+import { formatSourceType, formatTimestamp } from "../../../shared/utils/formatters";
 import type { IntakeSourceRecord } from "../types";
 
 interface SourceListProps {
   sources: IntakeSourceRecord[];
   isBusy?: boolean;
+  hasDownstreamResults?: boolean;
   onEdit: (source: IntakeSourceRecord) => void;
   onRemove: (sourceId: string) => Promise<boolean> | boolean;
   onMove: (sourceId: string, direction: "up" | "down") => void;
 }
 
-const SOURCE_TYPE_LABELS: Record<IntakeSourceRecord["source_type"], string> = {
-  written_message: "Written Message",
-  email: "Email",
-  phone_call_notes: "Phone Call Notes",
-  virtual_meeting_notes: "Virtual Meeting Notes",
-  in_person_meeting_notes: "In-Person Meeting Notes",
-  document: "Document",
-  client_answer: "Client Answer",
-};
-
 export function SourceList({
   sources,
   isBusy = false,
+  hasDownstreamResults = false,
   onEdit,
   onRemove,
   onMove,
@@ -60,7 +55,7 @@ export function SourceList({
   return (
     <Card
       title={`Added Sources (${sources.length})`}
-      subtitle="Each source keeps its own ID, channel type, original text, and unverified confirmation status."
+      subtitle="Each source preserves its channel type, original wording, revision, and unverified confirmation status."
     >
       <div className="space-y-3">
         {sources.map((src, index) => {
@@ -68,47 +63,59 @@ export function SourceList({
           const isLong = src.content.length > 240;
           const previewText =
             isLong && !isExpanded ? `${src.content.slice(0, 240)}…` : src.content;
+          const isMeetingNote = src.evidence_origin === "freelancer_meeting_notes";
 
           return (
             <article
               key={src.source_id}
               aria-label={`Source ${src.source_id}`}
-              className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/40 p-4 space-y-3"
+              className={`rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] border-l-4 bg-[var(--cf-surface-muted)]/35 p-4 space-y-3 ${
+                isMeetingNote
+                  ? "border-l-[var(--cf-warning-border)]"
+                  : "border-l-[var(--cf-primary)]"
+              }`}
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-[var(--cf-surface)] px-2 py-0.5 text-xs font-mono font-semibold text-[var(--cf-text-primary)] border border-[var(--cf-border)]">
+                    <span className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface)] px-2 py-0.5 text-xs font-mono font-semibold text-[var(--cf-text-primary)]">
                       {src.source_id}
                     </span>
-                    <Badge tone={src.channel_kind === "written" ? "neutral" : "warning"}>
-                      {SOURCE_TYPE_LABELS[src.source_type]}
+                    <Badge tone={isMeetingNote ? "warning" : "neutral"}>
+                      {isMeetingNote ? (
+                        <PhoneCall className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        <FileText className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span>{formatSourceType(src.source_type)}</span>
                     </Badge>
-                    <Badge tone="warning">
-                      {src.evidence_origin === "freelancer_meeting_notes"
+                    <Badge tone={isMeetingNote ? "warning" : "neutral"}>
+                      {isMeetingNote
                         ? "Freelancer Note · Unverified"
-                        : "Written Input · Unapproved"}
+                        : "Written Source · Unapproved"}
                     </Badge>
                     {src.revision && src.revision > 1 && (
                       <Badge tone="neutral">rev. {src.revision}</Badge>
                     )}
                   </div>
                   {src.title && (
-                    <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
+                    <h3 className="break-words text-sm font-semibold text-[var(--cf-text-primary)]">
                       {src.title}
                     </h3>
                   )}
                   <p className="text-xs text-[var(--cf-text-muted)]">
-                    Entered by: {src.entered_by}
+                    Entered by {src.entered_by}
                     {src.source_date ? ` · Discussion date: ${src.source_date}` : ""}
+                    {src.created_at ? ` · Added ${formatTimestamp(src.created_at)}` : ""}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <Button
                     variant="ghost"
                     size="sm"
                     aria-label={`Move ${src.source_id} up`}
+                    title="Move up"
                     disabled={isBusy || index === 0}
                     onClick={() => onMove(src.source_id, "up")}
                   >
@@ -118,6 +125,7 @@ export function SourceList({
                     variant="ghost"
                     size="sm"
                     aria-label={`Move ${src.source_id} down`}
+                    title="Move down"
                     disabled={isBusy || index === sources.length - 1}
                     onClick={() => onMove(src.source_id, "down")}
                   >
@@ -146,7 +154,7 @@ export function SourceList({
                 </div>
               </div>
 
-              <p className="whitespace-pre-wrap break-words rounded-[var(--cf-radius-sm)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-3 text-sm text-[var(--cf-text-primary)]">
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-[var(--cf-radius-sm)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-3 text-sm leading-relaxed text-[var(--cf-text-primary)]">
                 {previewText}
               </p>
 
@@ -182,7 +190,7 @@ export function SourceList({
         title="Remove Source"
         description={
           pendingDelete
-            ? `Are you sure you want to remove ${pendingDelete.source_id} (${SOURCE_TYPE_LABELS[pendingDelete.source_type]}) from this project?`
+            ? `Are you sure you want to remove ${pendingDelete.source_id} (${formatSourceType(pendingDelete.source_type)}) from this project?`
             : undefined
         }
         footer={
@@ -207,7 +215,15 @@ export function SourceList({
           </>
         }
       >
-        <p>This action removes the selected source while preserving all other sources.</p>
+        <div className="space-y-2">
+          <p>This action removes the selected source while preserving all other sources.</p>
+          {hasDownstreamResults && (
+            <p className="rounded-[var(--cf-radius-sm)] border border-[var(--cf-warning-border)] bg-[var(--cf-warning-bg)] p-2.5 text-xs text-[var(--cf-warning-text)]">
+              Removing a source will mark existing extraction, ambiguity analysis, clarification,
+              and brief results as stale until you re-run them.
+            </p>
+          )}
+        </div>
       </Dialog>
     </Card>
   );
