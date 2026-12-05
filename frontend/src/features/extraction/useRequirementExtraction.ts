@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiClientError } from "../../api/client";
+import { extractProjectRequirements, getLatestExtraction } from "../../api/projects";
+import type { ExtractionRunResult } from "../../types/contracts";
+
+export function useRequirementExtraction(options: {
+  projectId: string;
+  isBackendSynced: boolean;
+  sourcesSignature: string;
+}) {
+  const { projectId, isBackendSynced, sourcesSignature } = options;
+
+  const [runResult, setRunResult] = useState<ExtractionRunResult | null>(null);
+  const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    setRunResult(null);
+    setCapturedSignature(null);
+    setError(null);
+
+    if (!isBackendSynced) return;
+
+    let active = true;
+    void (async () => {
+      try {
+        const latest = await getLatestExtraction(projectId);
+        if (active) {
+          setRunResult(latest);
+          setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
+        }
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof ApiClientError && err.statusCode === 404) {
+          return;
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [projectId, isBackendSynced, sourcesSignature]);
+
+  const runExtraction = useCallback(async (): Promise<ExtractionRunResult | null> => {
+    if (!isBackendSynced || inFlightRef.current) return null;
+
+    inFlightRef.current = true;
+    setIsProcessing(true);
+    setError(null);
+
+    try {
+      const result = await extractProjectRequirements(projectId);
+      setRunResult(result);
+      setCapturedSignature(sourcesSignature);
+      return result;
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError
+          ? err.message
+          : "Requirement extraction failed. Your project information has been preserved.";
+      setError(message);
+      return null;
+    } finally {
+      inFlightRef.current = false;
+      setIsProcessing(false);
+    }
+  }, [projectId, isBackendSynced, sourcesSignature]);
+
+  const isStale = Boolean(
+    runResult &&
+      (runResult.is_stale ||
+        (capturedSignature !== null && capturedSignature !== sourcesSignature))
+  );
+
+  return {
+    runResult,
+    isProcessing,
+    error,
+    isStale,
+    runExtraction,
+  };
+}
