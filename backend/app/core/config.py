@@ -53,7 +53,7 @@ class Settings(BaseSettings):
 
     ai_request_timeout_seconds: float = Field(default=30.0, gt=0.0, le=120.0)
     ai_max_retries: int = Field(default=2, ge=0, le=5)
-    ai_max_input_chars: int = Field(default=40000, ge=100, le=200000)
+    ai_max_input_chars: int = Field(default=80000, ge=100, le=200000)
     ai_max_input_messages: int = Field(default=20, ge=1, le=100)
     ai_max_output_tokens: int = Field(default=2048, ge=64, le=16384)
     ai_max_concurrent_requests: int = Field(default=3, ge=1, le=20)

@@ -101,8 +101,8 @@ export function ProjectStageDirectory({
               </p>
               <p className="text-xs text-[var(--cf-text-secondary)]">
                 {getCategoryLabel(activeProject.category)} ·{" "}
-                {formatWorkflowStatus(activeProject.workflowStatus)} ·{" "}
-                {activeProject.sourceCount} source{activeProject.sourceCount === 1 ? "" : "s"}
+                {formatWorkflowStatus(activeProject.workflowStatus)} · {activeProject.sourceCount}{" "}
+                source{activeProject.sourceCount === 1 ? "" : "s"}
               </p>
             </div>
             <Link

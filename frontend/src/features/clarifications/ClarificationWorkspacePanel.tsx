@@ -12,7 +12,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -47,13 +47,7 @@ import { copyQuestionsText, formatQuestionsForClipboard } from "./copyQuestions"
 import { ReconciliationPanel } from "./ReconciliationPanel";
 
 export type ClarificationFilter =
-  | "all"
-  | "blocking"
-  | "important"
-  | "preference"
-  | "pending"
-  | "deferred"
-  | "answered";
+  "all" | "blocking" | "important" | "preference" | "pending" | "deferred" | "answered";
 
 interface CardDraftState {
   decisionOption?: DecisionDispositionOption;
@@ -65,7 +59,10 @@ interface CardDraftState {
   cardSuccess: string | null;
 }
 
-const PRIORITY_LABELS: Record<PriorityLevel, { label: string; tone: "error" | "warning" | "neutral" }> = {
+const PRIORITY_LABELS: Record<
+  PriorityLevel,
+  { label: string; tone: "error" | "warning" | "neutral" }
+> = {
   blocking: { label: "Blocking", tone: "error" },
   important: { label: "Important", tone: "warning" },
   preference: { label: "Preference", tone: "neutral" },
@@ -113,7 +110,8 @@ const OWNERSHIP_OPTIONS: {
   {
     value: "not_required",
     label: "Not Required",
-    description: "This is proposed as unnecessary for the project scope and may require client confirmation.",
+    description:
+      "This is proposed as unnecessary for the project scope and may require client confirmation.",
   },
 ];
 
@@ -122,11 +120,13 @@ function formatDefaultDraft(
   decision: DecisionRecord | undefined
 ): CardDraftState {
   const existingOpt = (q.selected_decision_option ?? decision?.selected_option) as
-    | DecisionDispositionOption
-    | undefined;
+    DecisionDispositionOption | undefined;
   return {
     decisionOption:
-      existingOpt && ["client_specifies", "developer_proposes", "decide_later", "not_required"].includes(existingOpt)
+      existingOpt &&
+      ["client_specifies", "developer_proposes", "decide_later", "not_required"].includes(
+        existingOpt
+      )
         ? existingOpt
         : undefined,
     responseText: "",
@@ -139,6 +139,8 @@ function formatDefaultDraft(
 }
 
 interface ClarificationWorkspacePanelProps {
+  projectId?: string;
+  resetKey?: string | number;
   projectTitle: string;
   isBackendSynced: boolean;
   sources: IntakeSourceRecord[];
@@ -148,8 +150,12 @@ interface ClarificationWorkspacePanelProps {
   isGenerating: boolean;
   savingQuestionIds: Record<string, boolean>;
   error: string | null;
+  reconcileError?: string | null;
   isStale: boolean;
-  onGenerate: (options?: { max_questions?: number; force_regenerate?: boolean }) => Promise<unknown>;
+  onGenerate: (options?: {
+    max_questions?: number;
+    force_regenerate?: boolean;
+  }) => Promise<unknown>;
   onUpdateQuestion: (
     questionId: string,
     payload: ClarificationQuestionUpdateRequest
@@ -168,6 +174,8 @@ interface ClarificationWorkspacePanelProps {
 }
 
 export function ClarificationWorkspacePanel({
+  projectId,
+  resetKey,
   projectTitle,
   isBackendSynced,
   sources,
@@ -177,6 +185,7 @@ export function ClarificationWorkspacePanel({
   isGenerating,
   savingQuestionIds,
   error,
+  reconcileError = null,
   isStale,
   onGenerate,
   onUpdateQuestion,
@@ -199,6 +208,22 @@ export function ClarificationWorkspacePanel({
     tone: "success" | "error";
     message: string;
   } | null>(null);
+  const prevProjectIdRef = useRef<string | undefined>(projectId);
+  const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+
+  useEffect(() => {
+    if (prevProjectIdRef.current !== projectId || prevResetKeyRef.current !== resetKey) {
+      prevProjectIdRef.current = projectId;
+      prevResetKeyRef.current = resetKey;
+      setFilter("all");
+      setExpandedIds({});
+      setSelectedIds({});
+      setEditingId(null);
+      setEditingText("");
+      setDraftsById({});
+      setCopyFeedback(null);
+    }
+  }, [projectId, resetKey]);
 
   const sourcesById = useMemo(() => {
     const map = new Map<string, IntakeSourceRecord>();
@@ -247,7 +272,9 @@ export function ClarificationWorkspacePanel({
       preference: questions.filter((q) => q.priority === "preference").length,
       pending: questions.filter((q) => q.status === "pending").length,
       deferred: questions.filter((q) => q.status === "deferred").length,
-      answered: questions.filter((q) => q.status === "answered" || q.response_count && q.response_count > 0).length,
+      answered: questions.filter(
+        (q) => q.status === "answered" || (q.response_count && q.response_count > 0)
+      ).length,
     }),
     [questions]
   );
@@ -263,9 +290,7 @@ export function ClarificationWorkspacePanel({
       case "deferred":
         return questions.filter((q) => q.status === "deferred");
       case "answered":
-        return questions.filter(
-          (q) => q.status === "answered" || (q.response_count ?? 0) > 0
-        );
+        return questions.filter((q) => q.status === "answered" || (q.response_count ?? 0) > 0);
       default:
         return questions;
     }
@@ -277,12 +302,15 @@ export function ClarificationWorkspacePanel({
   );
 
   const getDraft = (q: ClarificationQuestion): CardDraftState => {
-    return draftsById[q.question_id] ?? formatDefaultDraft(q, decisionsByQuestionId.get(q.question_id));
+    return (
+      draftsById[q.question_id] ?? formatDefaultDraft(q, decisionsByQuestionId.get(q.question_id))
+    );
   };
 
   const updateDraft = (q: ClarificationQuestion, patch: Partial<CardDraftState>) => {
     setDraftsById((prev) => {
-      const current = prev[q.question_id] ?? formatDefaultDraft(q, decisionsByQuestionId.get(q.question_id));
+      const current =
+        prev[q.question_id] ?? formatDefaultDraft(q, decisionsByQuestionId.get(q.question_id));
       return {
         ...prev,
         [q.question_id]: { ...current, ...patch },
@@ -419,9 +447,7 @@ export function ClarificationWorkspacePanel({
                 variant="primary"
                 isLoading={isGenerating}
                 disabled={!canGenerate || isGenerating}
-                onClick={() =>
-                  void onGenerate(runResult ? { force_regenerate: true } : undefined)
-                }
+                onClick={() => void onGenerate(runResult ? { force_regenerate: true } : undefined)}
               >
                 {runResult ? (
                   <>
@@ -467,8 +493,7 @@ export function ClarificationWorkspacePanel({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
               <strong>Stale Clarifications:</strong> Sources or ambiguity analysis changed since
-              these questions were generated. Recorded responses and wording edits remain
-              preserved.
+              these questions were generated. Recorded responses and wording edits remain preserved.
             </p>
           </div>
           {canGenerate && (
@@ -492,6 +517,10 @@ export function ClarificationWorkspacePanel({
         />
       )}
 
+      {reconcileError && (
+        <ErrorState title="Answer reconciliation failed" message={reconcileError} />
+      )}
+
       {isGenerating && (
         <Card>
           <LoadingIndicator label="Generating prioritized clarification questions and initializing decision ownership…" />
@@ -513,11 +542,7 @@ export function ClarificationWorkspacePanel({
             }
             action={
               analysisResult ? (
-                <Button
-                  variant="primary"
-                  disabled={!canGenerate}
-                  onClick={() => void onGenerate()}
-                >
+                <Button variant="primary" disabled={!canGenerate} onClick={() => void onGenerate()}>
                   Generate Clarification Questions
                 </Button>
               ) : (
@@ -706,9 +731,9 @@ export function ClarificationWorkspacePanel({
                 const isExpanded = Boolean(expandedIds[q.question_id]);
                 const isSaving = Boolean(savingQuestionIds[q.question_id]);
                 const isEditingWording = editingId === q.question_id;
-                const linkedEvidence = (q.related_requirement_ids ?? [q.related_requirement_id]).flatMap(
-                  (rid) => evidenceByReqId.get(rid) ?? []
-                );
+                const linkedEvidence = (
+                  q.related_requirement_ids ?? [q.related_requirement_id]
+                ).flatMap((rid) => evidenceByReqId.get(rid) ?? []);
                 const allowedOpts = q.decision_ownership_options ?? [];
 
                 return (
@@ -893,8 +918,8 @@ export function ClarificationWorkspacePanel({
                                   !permitted
                                     ? "cursor-not-allowed border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/50 opacity-55"
                                     : selected
-                                    ? "cursor-pointer border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]"
-                                    : "cursor-pointer border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-muted)]"
+                                      ? "cursor-pointer border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]"
+                                      : "cursor-pointer border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-muted)]"
                                 }`}
                               >
                                 <input
@@ -998,9 +1023,7 @@ export function ClarificationWorkspacePanel({
                               type="text"
                               placeholder="Optional context for later reconciliation"
                               value={draft.explanatoryNote}
-                              onChange={(e) =>
-                                updateDraft(q, { explanatoryNote: e.target.value })
-                              }
+                              onChange={(e) => updateDraft(q, { explanatoryNote: e.target.value })}
                               className="w-full rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface)] px-3 py-2 text-sm text-[var(--cf-text-primary)]"
                             />
                           </div>
@@ -1094,10 +1117,13 @@ export function ClarificationWorkspacePanel({
                                   <div className="flex flex-wrap items-center justify-between gap-2 font-medium text-[var(--cf-text-primary)]">
                                     <span>
                                       {resp.response_id} · By: {resp.responded_by} · Channel:{" "}
-                                      {formatSourceType(resp.response_source_type ?? "written_message")}
+                                      {formatSourceType(
+                                        resp.response_source_type ?? "written_message"
+                                      )}
                                     </span>
                                     <span>
-                                      Confirmation: {formatConfirmationState(resp.client_confirmation)} ·
+                                      Confirmation:{" "}
+                                      {formatConfirmationState(resp.client_confirmation)} ·
                                       Approval: {formatApprovalState(resp.approval_state)}
                                     </span>
                                   </div>
@@ -1162,6 +1188,7 @@ export function ClarificationWorkspacePanel({
 
           {onReviewProposal && (
             <ReconciliationPanel
+              resetKey={resetKey ?? projectId}
               reconcileState={reconcileState}
               reviewingIds={reviewingIds}
               onReviewProposal={onReviewProposal}

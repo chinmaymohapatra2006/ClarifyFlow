@@ -5,12 +5,7 @@ import { Button } from "../shared/components/Button";
 import { Card } from "../shared/components/Card";
 import { Dialog } from "../shared/components/Dialog";
 import { Dropdown } from "../shared/components/Dropdown";
-import {
-  EmptyState,
-  ErrorState,
-  LoadingIndicator,
-  Skeleton,
-} from "../shared/components/Feedback";
+import { EmptyState, ErrorState, LoadingIndicator, Skeleton } from "../shared/components/Feedback";
 import {
   Checkbox,
   FormField,

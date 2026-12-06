@@ -36,10 +36,7 @@ export function FormField({
 
   return (
     <div className="space-y-1.5">
-      <label
-        htmlFor={fieldId}
-        className="block text-sm font-medium text-[var(--cf-text-primary)]"
-      >
+      <label htmlFor={fieldId} className="block text-sm font-medium text-[var(--cf-text-primary)]">
         {label}
         {required && (
           <span className="ml-1 text-[var(--cf-danger)]" aria-hidden="true">

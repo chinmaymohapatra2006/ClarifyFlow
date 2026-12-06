@@ -17,6 +17,25 @@ export function useRequirementExtraction(options: {
 
   const inFlightRef = useRef(false);
 
+  const refreshExtraction = useCallback(async () => {
+    if (!isBackendSynced) return null;
+    try {
+      const latest = await getLatestExtraction(projectId);
+      setRunResult(latest);
+      setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
+      setError(null);
+      return latest;
+    } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 404) {
+        return null;
+      }
+      setError(
+        err instanceof ApiClientError ? err.message : "Unable to load extracted requirements."
+      );
+      return null;
+    }
+  }, [projectId, isBackendSynced, sourcesSignature]);
+
   useEffect(() => {
     setRunResult(null);
     setCapturedSignature(null);
@@ -37,6 +56,9 @@ export function useRequirementExtraction(options: {
         if (err instanceof ApiClientError && err.statusCode === 404) {
           return;
         }
+        setError(
+          err instanceof ApiClientError ? err.message : "Unable to load extracted requirements."
+        );
       }
     })();
 
@@ -72,8 +94,7 @@ export function useRequirementExtraction(options: {
 
   const isStale = Boolean(
     runResult &&
-      (runResult.is_stale ||
-        (capturedSignature !== null && capturedSignature !== sourcesSignature))
+    (runResult.is_stale || (capturedSignature !== null && capturedSignature !== sourcesSignature))
   );
 
   return {
@@ -81,6 +102,7 @@ export function useRequirementExtraction(options: {
     isProcessing,
     error,
     isStale,
+    refreshExtraction,
     runExtraction,
   };
 }

@@ -50,12 +50,18 @@ MEASURABLE_NUMERIC_TARGET_RE = re.compile(
 
 TEST_LOAD_QUALIFIER_RE = re.compile(r"\b(specified test load|test load)\b", re.IGNORECASE)
 
+_MONTH_NAMES_PAT = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    r"jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+)
 INCOMPLETE_DATE_RE = re.compile(
-    r"\b(?:by the \d{1,2}(?:st|nd|rd|th)|in \d+ weeks?|in two weeks?|december \d{1,2})\b",
+    rf"\b(?:by the \d{{1,2}}(?:st|nd|rd|th)|in \d+ weeks?|in two weeks?|"
+    rf"{_MONTH_NAMES_PAT}\s+\d{{1,2}}(?:st|nd|rd|th)?|"
+    rf"\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTH_NAMES_PAT})\b",
     re.IGNORECASE,
 )
 CALENDAR_YEAR_RE = re.compile(r"\b20\d{2}\b")
-CURRENCY_RE = re.compile(r"(?:[₹$€£]|\b(?:INR|USD|EUR|GBP)\b)")
+CURRENCY_RE = re.compile(r"(?:[₹$€£]|\b(?:INR|USD|EUR|GBP)\b)", re.IGNORECASE)
 APPROXIMATE_BUDGET_RE = re.compile(
     r"\b(?:around|approx(?:imately)?|about)\s+\d+k?\b", re.IGNORECASE
 )

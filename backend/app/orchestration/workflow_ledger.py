@@ -50,6 +50,7 @@ class InMemoryWorkflowLedger:
         self._lock = asyncio.Lock()
         self._runs: dict[tuple[str, str], list[WorkflowRunRecord]] = {}
         self._active: dict[tuple[str, str], tuple[WorkflowStageId, str, str, datetime]] = {}
+        self._completed_ops: set[str] = set()
 
     async def try_start_operation(
         self,
@@ -118,6 +119,9 @@ class InMemoryWorkflowLedger:
             active = self._active.get(key)
             if active is not None and active[2] == op_id:
                 self._active.pop(key, None)
+            if op_id in self._completed_ops:
+                return
+            self._completed_ops.add(op_id)
 
             bucket = self._runs.get(key, [])
             now = datetime.now(UTC)
@@ -157,6 +161,8 @@ class InMemoryWorkflowLedger:
             active = self._active.get(key)
             if active is not None and active[2] == op_id:
                 self._active.pop(key, None)
+            if op_id in self._completed_ops:
+                return
 
             bucket = self._runs.get(key, [])
             now = datetime.now(UTC)
@@ -190,6 +196,8 @@ class InMemoryWorkflowLedger:
         active = self._active.get(key)
         if active is not None and active[2] == op_id:
             self._active.pop(key, None)
+        if op_id in self._completed_ops:
+            return
 
         bucket = self._runs.get(key, [])
         now = datetime.now(UTC)

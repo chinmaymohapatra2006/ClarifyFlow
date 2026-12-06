@@ -31,7 +31,10 @@ import type {
 } from "../types/contracts";
 import { apiRequest } from "./client";
 
-export function createProject(payload: ProjectCreateRequest, signal?: AbortSignal): Promise<Project> {
+export function createProject(
+  payload: ProjectCreateRequest,
+  signal?: AbortSignal
+): Promise<Project> {
   return apiRequest<Project>("/api/projects", {
     method: "POST",
     body: payload,
@@ -134,14 +137,11 @@ export function extractProjectRequirements(
   projectId: string,
   signal?: AbortSignal
 ): Promise<ExtractionRunResult> {
-  return apiRequest<ExtractionRunResult>(
-    `/api/projects/${encodeURIComponent(projectId)}/extract`,
-    {
-      method: "POST",
-      signal,
-      timeoutMs: 50000,
-    }
-  );
+  return apiRequest<ExtractionRunResult>(`/api/projects/${encodeURIComponent(projectId)}/extract`, {
+    method: "POST",
+    signal,
+    timeoutMs: 90000,
+  });
 }
 
 export function getLatestExtraction(
@@ -166,7 +166,7 @@ export function analyzeProjectAmbiguity(
     {
       method: "POST",
       signal,
-      timeoutMs: 50000,
+      timeoutMs: 90000,
     }
   );
 }
@@ -195,7 +195,7 @@ export function generateProjectClarifications(
       method: "POST",
       body: options ?? {},
       signal,
-      timeoutMs: 50000,
+      timeoutMs: 90000,
     }
   );
 }
@@ -271,7 +271,7 @@ export function reconcileClarificationQuestion(
       method: "POST",
       body: options ?? {},
       signal,
-      timeoutMs: 50000,
+      timeoutMs: 90000,
     }
   );
 }
@@ -330,7 +330,7 @@ export function generateProjectBrief(
       method: "POST",
       body: payload ?? { use_ai_wording: false, force_regenerate: false },
       signal,
-      timeoutMs: 50000,
+      timeoutMs: 90000,
     }
   );
 }
@@ -339,13 +339,10 @@ export function listProjectBriefs(
   projectId: string,
   signal?: AbortSignal
 ): Promise<BriefListResponse> {
-  return apiRequest<BriefListResponse>(
-    `/api/projects/${encodeURIComponent(projectId)}/briefs`,
-    {
-      method: "GET",
-      signal,
-    }
-  );
+  return apiRequest<BriefListResponse>(`/api/projects/${encodeURIComponent(projectId)}/briefs`, {
+    method: "GET",
+    signal,
+  });
 }
 
 export function getProjectBrief(
@@ -435,7 +432,7 @@ export function runWorkflowStep(
       method: "POST",
       body: payload ?? {},
       signal,
-      timeoutMs: 55000,
+      timeoutMs: 90000,
     }
   );
 }

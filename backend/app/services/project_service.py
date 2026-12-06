@@ -32,6 +32,17 @@ from app.schemas.project import Project
 from app.schemas.source import MEETING_NOTE_SOURCE_TYPES, SourceRecord
 from app.services.source_validation import validate_source_record
 
+_POST_ANALYSIS_STATUSES = frozenset(
+    {
+        WorkflowStatus.ANALYSIS_PENDING,
+        WorkflowStatus.ANALYSIS_COMPLETED,
+        WorkflowStatus.HUMAN_REVIEW_PENDING,
+        WorkflowStatus.CLARIFICATION_PENDING,
+        WorkflowStatus.DRAFT_BRIEF_AVAILABLE,
+        WorkflowStatus.BRIEF_REVIEWED,
+    }
+)
+
 
 class ProjectService:
     """Authoritative backend business logic for projects, sources, and intake validation."""
@@ -283,6 +294,7 @@ class ProjectService:
         now = datetime.now(UTC)
         source = self._build_source_record(project_id, payload, now)
 
+        created: SourceRecord | None = None
         try:
             created = await self._repository.create_source(
                 project_id, source, owner_id=owner_id
@@ -292,12 +304,15 @@ class ProjectService:
                 if project.workflow_status == WorkflowStatus.NEW_PROJECT
                 else project.workflow_status
             )
+            should_mark_stale = project.analysis_stale or (
+                project.workflow_status in _POST_ANALYSIS_STATUSES
+            )
             await self._repository.update_project(
                 project.model_copy(
                     update={
                         "sources": [*project.sources, created],
                         "workflow_status": next_status,
-                        "analysis_stale": True,
+                        "analysis_stale": should_mark_stale,
                         "updated_at": now,
                     }
                 ),
@@ -305,12 +320,26 @@ class ProjectService:
             )
             return created
         except RepositoryNotFoundError as exc:
+            if created is not None:
+                try:
+                    await self._repository.delete_source(
+                        project_id, created.source_id, owner_id=owner_id
+                    )
+                except RepositoryError:
+                    pass
             raise AppError(
                 f"Project '{project_id}' was not found.",
                 code="PROJECT_NOT_FOUND",
                 status_code=status.HTTP_404_NOT_FOUND,
             ) from exc
         except RepositoryError as exc:
+            if created is not None:
+                try:
+                    await self._repository.delete_source(
+                        project_id, created.source_id, owner_id=owner_id
+                    )
+                except RepositoryError:
+                    pass
             raise self._map_repository_error(exc, "Unable to save source.") from exc
 
     async def list_sources(
@@ -411,7 +440,11 @@ class ProjectService:
                 expected_revision=payload.expected_revision,
             )
             fresh_project = await self._repository.get_project(project_id, owner_id=owner_id)
-            if fresh_project is not None and not fresh_project.analysis_stale:
+            if (
+                fresh_project is not None
+                and not fresh_project.analysis_stale
+                and fresh_project.workflow_status in _POST_ANALYSIS_STATUSES
+            ):
                 await self._repository.update_project(
                     fresh_project.model_copy(
                         update={
@@ -473,17 +506,25 @@ class ProjectService:
         elif project.workflow_status == WorkflowStatus.READY_FOR_ANALYSIS:
             next_status = WorkflowStatus.INPUT_ADDED
 
-        await self._repository.update_project(
-            project.model_copy(
-                update={
-                    "sources": remaining_sources,
-                    "workflow_status": next_status,
-                    "analysis_stale": True,
-                    "updated_at": datetime.now(UTC),
-                }
-            ),
-            owner_id=owner_id,
+        should_mark_stale = project.analysis_stale or (
+            project.workflow_status in _POST_ANALYSIS_STATUSES
         )
+        try:
+            await self._repository.update_project(
+                project.model_copy(
+                    update={
+                        "sources": remaining_sources,
+                        "workflow_status": next_status,
+                        "analysis_stale": should_mark_stale,
+                        "updated_at": datetime.now(UTC),
+                    }
+                ),
+                owner_id=owner_id,
+            )
+        except RepositoryError as exc:
+            raise self._map_repository_error(
+                exc, "Unable to update project metadata after source deletion."
+            ) from exc
 
     async def complete_intake(
         self, project_id: str, *, owner_id: str | None = None

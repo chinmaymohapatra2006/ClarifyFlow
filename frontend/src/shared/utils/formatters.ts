@@ -139,7 +139,9 @@ export function formatApprovalState(state: ApprovalState | string | undefined): 
   return APPROVAL_LABELS[state as ApprovalState] ?? state.replace(/_/g, " ");
 }
 
-export function formatConfirmationState(state: ClientConfirmationState | string | undefined): string {
+export function formatConfirmationState(
+  state: ClientConfirmationState | string | undefined
+): string {
   if (!state) return "Unverified";
   return CONFIRMATION_LABELS[state as ClientConfirmationState] ?? state.replace(/_/g, " ");
 }

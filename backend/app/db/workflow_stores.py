@@ -15,10 +15,9 @@ from fastapi import status
 
 from app.core.exceptions import AppError
 from app.db.base import (
-    RepositoryConflictError,
     RepositoryError,
-    RepositoryNotFoundError,
     RepositoryUnavailableError,
+    raise_for_postgrest_error,
 )
 from app.schemas.ambiguity import AmbiguityAnalysisResult
 from app.schemas.extraction import ExtractionRunResult
@@ -43,6 +42,7 @@ class _SharedFlightCoordinator:
         self._in_flight: dict[tuple[str, ...], asyncio.Future[Any]] = {}
         self._active_lock = asyncio.Lock()
         self._active_ops: dict[tuple[str, str], tuple[WorkflowStageId, str, str, datetime]] = {}
+        self._completed_ops: set[str] = set()
 
     def get_future(self, key: tuple[str, ...]) -> asyncio.Future[Any] | None:
         fut = self._in_flight.get(key)
@@ -100,16 +100,7 @@ class _BaseSupabasePostgrestAdapter:
 
     @staticmethod
     def _raise_for_postgrest_error(response: httpx.Response, label: str) -> None:
-        if response.status_code < 400:
-            return
-        if response.status_code == 409:
-            raise RepositoryConflictError(f"Conflicting database state for {label}.")
-        if response.status_code in {401, 403}:
-            raise RepositoryNotFoundError(
-                f"{label.capitalize()} resource does not exist or is inaccessible."
-            )
-        logger.warning("Supabase %s error status=%s", label, response.status_code)
-        raise RepositoryError(f"Database operation failed for {label}.")
+        raise_for_postgrest_error(response, resource=label)
 
 
 class SupabaseExtractionRunStore(_BaseSupabasePostgrestAdapter):
@@ -403,7 +394,7 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
     @staticmethod
     def _row_to_record(row: dict[str, Any]) -> WorkflowRunRecord:
         return WorkflowRunRecord(
-            run_id=row["run_id"],
+            run_id=row.get("artifact_run_id") or row["run_id"],
             project_id=row["project_id"],
             stage=row["stage"],
             status=row["status"],
@@ -455,7 +446,9 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
             self._started_at_cache[run_id] = now
 
         row = {
+            "op_id": run_id,
             "run_id": run_id,
+            "artifact_run_id": None,
             "project_id": project_id,
             "stage": stage,
             "status": "running",
@@ -472,11 +465,23 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
                     json=row,
                 )
                 self._raise_for_postgrest_error(res, "workflow ledger")
+        except httpx.HTTPError as exc:
+            async with self._coordinator._active_lock:
+                active_now = self._coordinator._active_ops.get((owner_id, project_id))
+                if active_now is not None and active_now[2] == run_id:
+                    self._coordinator._active_ops.pop((owner_id, project_id), None)
+            self._started_at_cache.pop(run_id, None)
+            logger.warning(
+                "Supabase try_start workflow ledger network error: %s",
+                type(exc).__name__,
+            )
+            raise RepositoryUnavailableError("Database service is unavailable.") from exc
         except Exception:
             async with self._coordinator._active_lock:
                 active_now = self._coordinator._active_ops.get((owner_id, project_id))
                 if active_now is not None and active_now[2] == run_id:
                     self._coordinator._active_ops.pop((owner_id, project_id), None)
+            self._started_at_cache.pop(run_id, None)
             raise
         return run_id
 
@@ -498,6 +503,9 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
             active = self._coordinator._active_ops.get(key)
             if active is not None and active[2] == op_id:
                 self._coordinator._active_ops.pop(key, None)
+            if op_id in self._coordinator._completed_ops:
+                return
+            self._coordinator._completed_ops.add(op_id)
 
         started_at = self._started_at_cache.pop(op_id, None) or datetime.now(UTC)
         now = datetime.now(UTC)
@@ -524,6 +532,7 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
                     headers={"Prefer": "return=minimal"},
                     json={
                         "run_id": actual_run_id or op_id,
+                        "artifact_run_id": actual_run_id or op_id,
                         "status": "stale" if is_stale else "completed",
                         "provider": provider,
                         "model": model,
@@ -554,6 +563,8 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
             active = self._coordinator._active_ops.get(key)
             if active is not None and active[2] == op_id:
                 self._coordinator._active_ops.pop(key, None)
+            if op_id in self._coordinator._completed_ops:
+                return
 
         started_at = self._started_at_cache.pop(op_id, None) or datetime.now(UTC)
         now = datetime.now(UTC)
@@ -590,6 +601,8 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
         active = self._coordinator._active_ops.get(key)
         if active is not None and active[2] == op_id:
             self._coordinator._active_ops.pop(key, None)
+        if op_id in self._coordinator._completed_ops:
+            return
         self._started_at_cache.pop(op_id, None)
 
     async def record_direct_failure(

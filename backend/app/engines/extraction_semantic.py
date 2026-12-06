@@ -46,7 +46,7 @@ _TENTATIVE_PHRASE_RE = re.compile(
 )
 
 _YEAR_RE = re.compile(r"\b(19\d{2}|20\d{2})\b")
-_CURRENCY_RE = re.compile(r"(?:[₹$€£]|\b(?:INR|USD|EUR|GBP)\b)")
+_CURRENCY_RE = re.compile(r"(?:[₹$€£]|\b(?:INR|USD|EUR|GBP)\b)", re.IGNORECASE)
 _NUMBERED_DURATION_RE = re.compile(
     r"\b(\d+(?:\.\d+)?)\s*(?:ms|millisecond|milliseconds|sec|second|seconds|hrs?|hours?|days?|weeks?|months?|years?)\b",
     re.IGNORECASE,
@@ -101,14 +101,17 @@ def _extract_local_clause(source_text: str, quote: str, start: int | None, end: 
 
     right = end
     max_right = min(len(source_text), end + 140)
-    while right < max_right and source_text[right] not in ".!?\n;":
-        right += 1
+    # Stop scanning if the quote itself already ends at a sentence boundary so trailing punctuation
+    # never causes the local clause window to bleed into the following sentence.
+    if right <= start or source_text[right - 1] not in ".!?\n;":
+        while right < max_right and source_text[right] not in ".!?\n;":
+            right += 1
 
     return source_text[left:right].strip()
 
 
 def _source_contains_number(source_text: str, numeric_token: str) -> bool:
-    if re.search(rf"\b{re.escape(numeric_token)}\b", source_text):
+    if re.search(rf"(?<!\d){re.escape(numeric_token)}(?!\d)", source_text):
         return True
     word = DIGITS_TO_WORDS.get(numeric_token)
     if word and re.search(rf"\b{re.escape(word)}\b", source_text, re.IGNORECASE):
@@ -181,8 +184,9 @@ def audit_candidate_semantics(
                 ),
             )
 
+    combined_sources_lower = combined_sources.lower()
     for curr in _CURRENCY_RE.findall(cand_text):
-        if curr not in combined_sources:
+        if curr.lower() not in combined_sources_lower:
             return SemanticAuditResult(
                 rejected=True,
                 rejection_reason=(

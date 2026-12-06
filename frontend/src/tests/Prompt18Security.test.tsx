@@ -4,10 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { configureApiAuth } from "../api/client";
 import { listProjects } from "../api/projects";
 import { AuthProvider, useAuth } from "../features/auth/AuthContext";
-import {
-  renderBriefAsMarkdown,
-  renderBriefAsPlainText,
-} from "../features/briefs/briefRenderers";
+import { renderBriefAsMarkdown, renderBriefAsPlainText } from "../features/briefs/briefRenderers";
 import {
   ActiveProjectProvider,
   useOptionalActiveProject,
@@ -232,8 +229,8 @@ describe("Prompt 18 Frontend Security & Session Safety", () => {
 
     const md = renderBriefAsMarkdown(brief);
     expect(md).not.toContain("<script>");
-    expect(md).toContain("&lt;script&gt;alert(\"xss\")&lt;/script&gt;");
-    expect(md).toContain("&lt;img src=x onerror=\"alert(1)\"&gt;");
+    expect(md).toContain('&lt;script&gt;alert("xss")&lt;/script&gt;');
+    expect(md).toContain('&lt;img src=x onerror="alert(1)"&gt;');
     expect(md).toContain("`not_approved`");
 
     const plain = renderBriefAsPlainText(brief);

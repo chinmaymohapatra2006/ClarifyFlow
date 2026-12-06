@@ -32,7 +32,7 @@ def build_ai_provider_manager(settings: Settings) -> AIProviderManager:
     if settings.environment in {"development", "test"} and (
         settings.ai_mock_mode or settings.ai_primary_provider == "mock"
     ):
-        providers[AIProviderKind.MOCK] = MockProvider()
+        providers[AIProviderKind.MOCK] = MockProvider(use_demo_fallback=True)
 
     return AIProviderManager(
         providers=providers,

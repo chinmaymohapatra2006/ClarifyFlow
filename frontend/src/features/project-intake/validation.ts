@@ -139,7 +139,9 @@ export function validateIntakeDraft(draft: ProjectIntakeDraft): DraftValidationS
   const seenIds = new Set<string>();
   for (const src of draft.sources) {
     if (!src.source_id || seenIds.has(src.source_id)) {
-      sourceIssues.push(`Duplicate or missing source identifier detected (${src.source_id || "unknown"}).`);
+      sourceIssues.push(
+        `Duplicate or missing source identifier detected (${src.source_id || "unknown"}).`
+      );
     }
     seenIds.add(src.source_id);
 

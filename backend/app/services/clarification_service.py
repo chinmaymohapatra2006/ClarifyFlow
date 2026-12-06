@@ -285,7 +285,10 @@ class ClarificationService:
             return saved
         except BaseException as exc:
             if not owner_future.done():
-                owner_future.set_exception(exc)
+                if isinstance(exc, asyncio.CancelledError):
+                    owner_future.cancel()
+                else:
+                    owner_future.set_exception(exc)
             raise
         finally:
             self._flights.clear_in_flight(
@@ -297,20 +300,49 @@ class ClarificationService:
         previous_run: ClarificationRunResult, new_run: ClarificationRunResult
     ) -> ClarificationRunResult:
         """Preserve human-edited question wording and prior recorded responses when regenerating."""
+        prev_q_by_typed_key = {
+            (q.related_requirement_id, q.question_type, q.question_group): q
+            for q in previous_run.questions
+        }
         prev_q_by_req = {q.related_requirement_id: q for q in previous_run.questions}
+        prev_resp_by_qid: dict[str, list[ClarificationResponse]] = {}
         prev_resp_by_req: dict[str, list[ClarificationResponse]] = {}
         for resp in previous_run.responses:
+            prev_resp_by_qid.setdefault(resp.question_id, []).append(resp)
             prev_resp_by_req.setdefault(resp.related_requirement_id, []).append(resp)
 
         updated_questions: list[ClarificationQuestion] = []
         carried_responses: list[ClarificationResponse] = []
+        claimed_resp_ids: set[str] = set()
 
         for q in new_run.questions:
-            matched_prev_q = prev_q_by_req.get(q.related_requirement_id)
+            matched_prev_q = prev_q_by_typed_key.get(
+                (q.related_requirement_id, q.question_type, q.question_group)
+            )
+            if matched_prev_q is None and q.related_issue_ids:
+                q_issues = set(q.related_issue_ids)
+                matched_prev_q = next(
+                    (
+                        pq
+                        for pq in previous_run.questions
+                        if q_issues & set(pq.related_issue_ids)
+                    ),
+                    None,
+                )
+            if matched_prev_q is None:
+                matched_prev_q = prev_q_by_req.get(q.related_requirement_id)
+
+            raw_resps = (
+                prev_resp_by_qid.get(matched_prev_q.question_id, [])
+                if matched_prev_q is not None
+                else prev_resp_by_req.get(q.related_requirement_id, [])
+            )
             req_responses = [
                 r.model_copy(update={"question_id": q.question_id})
-                for r in prev_resp_by_req.get(q.related_requirement_id, [])
+                for r in raw_resps
+                if r.response_id not in claimed_resp_ids
             ]
+            claimed_resp_ids.update(r.response_id for r in req_responses)
             carried_responses.extend(req_responses)
             updates: dict[str, object] = {}
             if (
@@ -483,6 +515,7 @@ class ClarificationService:
                 clarification_run_id=run.clarification_run_id,
                 question=updated_question,
                 decision=updated_decision,
+                expected_updated_at=question.updated_at,
             )
         except RepositoryNotFoundError as exc:
             raise AppError(
@@ -533,6 +566,7 @@ class ClarificationService:
                 response=response_record,
                 question=updated_question,
                 decision=updated_decision,
+                expected_updated_at=question.updated_at,
             )
         except RepositoryNotFoundError as exc:
             raise AppError(
@@ -540,6 +574,8 @@ class ClarificationService:
                 code="QUESTION_NOT_FOUND",
                 status_code=status.HTTP_404_NOT_FOUND,
             ) from exc
+        except RepositoryConflictError as exc:
+            raise AppError(str(exc), code="REVISION_CONFLICT", status_code=409) from exc
         except RepositoryError as exc:
             raise AppError(
                 "Unable to save clarification response.",

@@ -308,7 +308,10 @@ class ExtractionService:
             return run_result
         except BaseException as exc:
             if not owner_future.done():
-                owner_future.set_exception(exc)
+                if isinstance(exc, asyncio.CancelledError):
+                    owner_future.cancel()
+                else:
+                    owner_future.set_exception(exc)
             raise
         finally:
             self._run_store.clear_in_flight(owner_id, project_id, initial_fingerprint)

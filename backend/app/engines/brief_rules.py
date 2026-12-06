@@ -248,8 +248,12 @@ def normalize_brief_inputs(
         # Human working-draft acceptance improves wording/clarity, never fabricates approval
         req_review = draft.review_status if draft is not None else a.review_status
         req_approval = (
-            ApprovalState.NOT_APPROVED
-            if a.approval_state != ApprovalState.APPROVED
+            draft.approval_state
+            if (
+                draft is not None
+                and draft.approval_state
+                in {ApprovalState.AWAITING_APPROVAL, ApprovalState.REJECTED}
+            )
             else ApprovalState.NOT_APPROVED
         )
 

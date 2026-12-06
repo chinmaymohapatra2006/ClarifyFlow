@@ -251,3 +251,21 @@ async def require_read_rate_limit(
 ) -> None:
     """Enforce per-user rate limit on project/workflow read endpoints."""
     await _enforce_bucket("read", request, current_user)
+
+
+async def enforce_public_read_rate_limit(request: Request) -> None:
+    """Enforce IP-keyed read rate limit on diagnostic endpoints usable without JWT in dev."""
+    limiter = _get_limiter_from_request(request)
+    if limiter is None:
+        return
+    client_host = request.client.host if request.client is not None else "unknown"
+    decision = await limiter.check("read", f"public:{client_host}")
+    request.state.rate_limit_decision = decision
+    if not decision.allowed:
+        raise RateLimitExceededError(
+            f"Too many diagnostic requests. Please wait {decision.retry_after_seconds}s and retry.",
+            retry_after_seconds=decision.retry_after_seconds,
+            limit=decision.limit,
+            window_seconds=decision.window_seconds,
+            bucket="read",
+        )

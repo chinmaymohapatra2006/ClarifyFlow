@@ -34,9 +34,7 @@ export function useWorkflowStatus(options: {
         return null;
       }
       setError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Unable to load project workflow status."
+        err instanceof ApiClientError ? err.message : "Unable to load project workflow status."
       );
       return null;
     } finally {

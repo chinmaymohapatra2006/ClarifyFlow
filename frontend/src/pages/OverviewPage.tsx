@@ -5,23 +5,28 @@ import {
   FileCheck2,
   FolderKanban,
   FolderPlus,
+  LogIn,
   MessageSquareText,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ApiClientError } from "../api/client";
 import { getProjectWorkflow, listProjects } from "../api/projects";
 import { getCategoryLabel } from "../config/categories";
 import { useOptionalAuth } from "../features/auth/AuthContext";
-import {
-  ConnectivityBadge,
-  ConnectivityPanel,
-} from "../features/connectivity/ConnectivityStatus";
+import { ConnectivityBadge, ConnectivityPanel } from "../features/connectivity/ConnectivityStatus";
 import { useBackendHealth } from "../features/connectivity/useBackendHealth";
 import { useOptionalActiveProject } from "../features/project-intake/ActiveProjectContext";
 import { Badge } from "../shared/components/Badge";
 import { Button } from "../shared/components/Button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../shared/components/Card";
-import { LoadingIndicator } from "../shared/components/Feedback";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../shared/components/Card";
+import { ErrorState, LoadingIndicator } from "../shared/components/Feedback";
 import { AppShell } from "../shared/layout/AppShell";
 import {
   formatApprovalState,
@@ -69,6 +74,7 @@ export function OverviewPage() {
 
   const [projects, setProjects] = useState<ProjectSummaryResponse[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
   const [featuredWorkflow, setFeaturedWorkflow] = useState<WorkflowStatusResponse | null>(null);
 
   const authReady = !auth?.authRequired || Boolean(auth?.session);
@@ -76,10 +82,12 @@ export function OverviewPage() {
   const loadDashboardData = useCallback(async () => {
     if (!authReady) {
       setProjects([]);
+      setProjectsError(null);
       setFeaturedWorkflow(null);
       return;
     }
     setProjectsLoading(true);
+    setProjectsError(null);
     try {
       const response = await listProjects();
       const items = response.items ?? [];
@@ -101,9 +109,12 @@ export function OverviewPage() {
       } else {
         setFeaturedWorkflow(null);
       }
-    } catch {
+    } catch (err) {
       setProjects([]);
       setFeaturedWorkflow(null);
+      setProjectsError(
+        err instanceof ApiClientError ? err.message : "Unable to load saved projects."
+      );
     } finally {
       setProjectsLoading(false);
     }
@@ -116,7 +127,7 @@ export function OverviewPage() {
   }, [state.status, authReady, loadDashboardData]);
 
   const featuredProject = featuredWorkflow
-    ? projects.find((p) => p.project_id === featuredWorkflow.project_id) ?? projects[0]
+    ? (projects.find((p) => p.project_id === featuredWorkflow.project_id) ?? projects[0])
     : projects[0];
 
   const currentStage = featuredWorkflow?.stages.find(
@@ -166,10 +177,40 @@ export function OverviewPage() {
           </CardHeader>
         </Card>
 
+        {auth?.authRequired && !auth?.session && !auth?.isLoading && (
+          <Card>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-[var(--cf-text-primary)]">
+                  Sign in required for persistent workspace projects
+                </p>
+                <p className="text-xs text-[var(--cf-text-secondary)]">
+                  Authenticate with your ClarifyFlow account to access or create Supabase-backed
+                  projects.
+                </p>
+              </div>
+              <Link to="/projects" className="shrink-0">
+                <Button variant="primary" size="sm">
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign In</span>
+                </Button>
+              </Link>
+            </div>
+          </Card>
+        )}
+
         {projectsLoading && (
           <Card>
             <LoadingIndicator label="Loading current project status…" />
           </Card>
+        )}
+
+        {!projectsLoading && projectsError && (
+          <ErrorState
+            title="Unable to load dashboard projects"
+            message={projectsError}
+            onRetry={() => void loadDashboardData()}
+          />
         )}
 
         {!projectsLoading && featuredProject && (

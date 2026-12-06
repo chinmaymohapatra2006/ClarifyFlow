@@ -44,8 +44,8 @@ from app.schemas.workflow import (
     WorkflowStageStatus,
     WorkflowStatusResponse,
 )
-from app.services.ambiguity_service import InMemoryAmbiguityRunStore
-from app.services.extraction_service import InMemoryExtractionRunStore
+from app.services.ambiguity_service import AmbiguityRunStore
+from app.services.extraction_service import ExtractionRunStore
 from app.services.source_validation import validate_source_record
 
 if TYPE_CHECKING:
@@ -57,6 +57,17 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+_STAGE_IN_FLIGHT: dict[
+    tuple[str, str, str, str, int, bool, bool],
+    asyncio.Future[tuple[str | None, object]],
+] = {}
+
+
+def _consume_stage_exc(fut: asyncio.Future[tuple[str | None, object]]) -> None:
+    if not fut.cancelled():
+        fut.exception()
+
+
 class WorkflowService:
     """Authoritative orchestrator validating readiness, dependencies, transitions, and runs."""
 
@@ -64,8 +75,8 @@ class WorkflowService:
         self,
         *,
         repository: ProjectRepository,
-        extraction_run_store: InMemoryExtractionRunStore,
-        ambiguity_run_store: InMemoryAmbiguityRunStore,
+        extraction_run_store: ExtractionRunStore,
+        ambiguity_run_store: AmbiguityRunStore,
         clarification_store: ClarificationStore,
         reconciliation_store: ReconciliationStore,
         brief_store: BriefStore,
@@ -943,7 +954,14 @@ class WorkflowService:
         except RepositoryError as exc:
             raise self._map_repo_error(exc) from exc
 
-        fp = compute_source_fingerprint(project.sources) if project is not None else ""
+        if project is None:
+            raise AppError(
+                f"Project '{project_id}' was not found.",
+                code="PROJECT_NOT_FOUND",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        fp = compute_source_fingerprint(project.sources)
         _run_id, result = await self._execute_tracked_stage(
             project_id=project_id,
             owner_id=owner_id,
@@ -980,27 +998,50 @@ class WorkflowService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        op_id = await self._ledger.try_start_operation(
-            owner_id=owner_id,
-            project_id=project_id,
-            stage=stage,
-            source_fingerprint=source_fingerprint,
-            upstream_run_id=upstream_run_id,
-        )
-        logger.info(
-            "Workflow step started project_id=%s stage=%s op_id=%s",
+        flight_key = (
+            owner_id,
             project_id,
             stage,
-            op_id,
+            source_fingerprint,
+            max_questions,
+            force_regenerate,
+            use_ai_wording,
         )
+        existing_flight = _STAGE_IN_FLIGHT.get(flight_key)
+        if existing_flight is not None and existing_flight.done():
+            _STAGE_IN_FLIGHT.pop(flight_key, None)
+            existing_flight = None
+        if existing_flight is not None:
+            return await asyncio.shield(existing_flight)
 
-        run_id: str | None = None
-        provider: str | None = None
-        model: str | None = None
-        prompt_ver: str | None = None
-        res_stale = False
-        result_obj: object
+        owner_flight: asyncio.Future[tuple[str | None, object]] = (
+            asyncio.get_running_loop().create_future()
+        )
+        owner_flight.add_done_callback(_consume_stage_exc)
+        _STAGE_IN_FLIGHT[flight_key] = owner_flight
+
+        op_id: str | None = None
         try:
+            op_id = await self._ledger.try_start_operation(
+                owner_id=owner_id,
+                project_id=project_id,
+                stage=stage,
+                source_fingerprint=source_fingerprint,
+                upstream_run_id=upstream_run_id,
+            )
+            logger.info(
+                "Workflow step started project_id=%s stage=%s op_id=%s",
+                project_id,
+                stage,
+                op_id,
+            )
+
+            run_id: str | None = None
+            provider: str | None = None
+            model: str | None = None
+            prompt_ver: str | None = None
+            res_stale = False
+            result_obj: object
             if stage == "extraction":
                 ext_res = await self._extraction_service.extract_for_project(
                     project_id, owner_id=owner_id
@@ -1081,49 +1122,81 @@ class WorkflowService:
                 run_id,
                 res_stale,
             )
+            if not owner_flight.done():
+                owner_flight.set_result((run_id, result_obj))
             return run_id, result_obj
         except asyncio.CancelledError:
-            self._ledger.release_aborted_operation_sync(
-                owner_id=owner_id,
-                project_id=project_id,
-                op_id=op_id,
-            )
-            logger.warning(
-                "Workflow step cancelled project_id=%s stage=%s op_id=%s",
-                project_id,
-                stage,
-                op_id,
-            )
+            if not owner_flight.done():
+                owner_flight.cancel()
+            if op_id is not None:
+                self._ledger.release_aborted_operation_sync(
+                    owner_id=owner_id,
+                    project_id=project_id,
+                    op_id=op_id,
+                )
+                try:
+                    await asyncio.shield(
+                        self._ledger.fail_operation(
+                            owner_id=owner_id,
+                            project_id=project_id,
+                            op_id=op_id,
+                            error_code="REQUEST_CANCELLED",
+                            error_message=(
+                                "Workflow operation was interrupted or cancelled "
+                                "before completion."
+                            ),
+                        )
+                    )
+                except (Exception, asyncio.CancelledError):
+                    pass
+                logger.warning(
+                    "Workflow step cancelled project_id=%s stage=%s op_id=%s",
+                    project_id,
+                    stage,
+                    op_id,
+                )
             raise
         except AppError as exc:
-            await self._ledger.fail_operation(
-                owner_id=owner_id,
-                project_id=project_id,
-                op_id=op_id,
-                error_code=exc.code,
-                error_message=exc.message,
-            )
-            logger.warning(
-                "Workflow step failed project_id=%s stage=%s error_code=%s",
-                project_id,
-                stage,
-                exc.code,
-            )
+            if not owner_flight.done():
+                owner_flight.set_exception(exc)
+            if op_id is not None:
+                await self._ledger.fail_operation(
+                    owner_id=owner_id,
+                    project_id=project_id,
+                    op_id=op_id,
+                    error_code=exc.code,
+                    error_message=exc.message,
+                )
+                logger.warning(
+                    "Workflow step failed project_id=%s stage=%s error_code=%s",
+                    project_id,
+                    stage,
+                    exc.code,
+                )
             raise
         except Exception as exc:
-            await self._ledger.fail_operation(
-                owner_id=owner_id,
-                project_id=project_id,
-                op_id=op_id,
-                error_code="WORKFLOW_STEP_FAILED",
-                error_message="Unexpected error executing workflow stage. Existing data preserved.",
-            )
+            if op_id is not None:
+                await self._ledger.fail_operation(
+                    owner_id=owner_id,
+                    project_id=project_id,
+                    op_id=op_id,
+                    error_code="WORKFLOW_STEP_FAILED",
+                    error_message=(
+                        "Unexpected error executing workflow stage. Existing data preserved."
+                    ),
+                )
             logger.exception("Workflow step crashed: %s", type(exc).__name__)
-            raise AppError(
+            err = AppError(
                 "Unable to complete workflow stage. Existing project data remains preserved.",
                 code="WORKFLOW_STEP_FAILED",
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            ) from exc
+            )
+            if not owner_flight.done():
+                owner_flight.set_exception(err)
+            raise err from exc
+        finally:
+            if _STAGE_IN_FLIGHT.get(flight_key) is owner_flight:
+                _STAGE_IN_FLIGHT.pop(flight_key, None)
 
     async def _sync_project_status(
         self,

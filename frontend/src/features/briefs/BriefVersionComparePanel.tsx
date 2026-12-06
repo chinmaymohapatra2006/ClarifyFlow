@@ -38,7 +38,10 @@ export function BriefVersionComparePanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <GitCompare className="h-4 w-4 text-[var(--cf-primary)]" aria-hidden="true" />
-          <h3 id="brief-compare-heading" className="text-sm font-semibold text-[var(--cf-text-primary)]">
+          <h3
+            id="brief-compare-heading"
+            className="text-sm font-semibold text-[var(--cf-text-primary)]"
+          >
             Compare Brief Versions
           </h3>
         </div>

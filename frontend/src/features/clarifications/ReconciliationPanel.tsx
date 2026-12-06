@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   XCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -62,6 +62,7 @@ const CHANGE_TYPE_LABELS: Record<ProposalChangeType, string> = {
 };
 
 interface ReconciliationPanelProps {
+  resetKey?: string | number;
   reconcileState: ReconciliationProposalsListResponse | null;
   reviewingIds: Record<string, boolean>;
   onReviewProposal: (proposalId: string, payload: ProposalReviewRequest) => Promise<unknown>;
@@ -69,6 +70,7 @@ interface ReconciliationPanelProps {
 }
 
 export function ReconciliationPanel({
+  resetKey,
   reconcileState,
   reviewingIds,
   onReviewProposal,
@@ -77,6 +79,16 @@ export function ReconciliationPanel({
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [errorsById, setErrorsById] = useState<Record<string, string | null>>({});
   const [successById, setSuccessById] = useState<Record<string, string | null>>({});
+  const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+
+  useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      setNotesById({});
+      setErrorsById({});
+      setSuccessById({});
+    }
+  }, [resetKey]);
 
   if (!reconcileState) return null;
 
@@ -108,16 +120,14 @@ export function ReconciliationPanel({
           action === "accept_for_draft"
             ? "Applied to working draft. Client approval still required separately."
             : action === "reject"
-            ? "Proposal rejected. Requirements remain unchanged."
-            : "Kept for later review.",
+              ? "Proposal rejected. Requirements remain unchanged."
+              : "Kept for later review.",
       }));
     } catch (err) {
       setErrorsById((prev) => ({
         ...prev,
         [prop.proposal_id]:
-          err instanceof Error
-            ? err.message
-            : "Review action failed. Original data was preserved.",
+          err instanceof Error ? err.message : "Review action failed. Original data was preserved.",
       }));
     }
   };
@@ -192,8 +202,9 @@ export function ReconciliationPanel({
                       {interp.detected_conflicts.map((c, idx) => (
                         <div key={idx} className="mt-1 space-y-0.5">
                           <p>
-                            Existing: {c.existing_statement} <ArrowRight className="inline h-3 w-3" />{" "}
-                            New response: {c.response_statement}
+                            Existing: {c.existing_statement}{" "}
+                            <ArrowRight className="inline h-3 w-3" /> New response:{" "}
+                            {c.response_statement}
                           </p>
                           <p>{c.conflict_description}</p>
                         </div>
@@ -392,7 +403,8 @@ export function ReconciliationPanel({
           <div className="flex items-center gap-2">
             <FileDiff className="h-4 w-4 text-[var(--cf-text-muted)]" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
-              Working Draft Requirements ({drafts.length}) &amp; Applied Revisions ({revisions.length})
+              Working Draft Requirements ({drafts.length}) &amp; Applied Revisions (
+              {revisions.length})
             </h3>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">

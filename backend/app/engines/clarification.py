@@ -152,8 +152,17 @@ def _format_handoff_for_clarification(
         ("engine2_context", json.dumps(meta, ensure_ascii=False)),
     ]
 
-    for issue in issues:
-        payload = {
+    priority_rank = {"blocking": 0, "important": 1, "preference": 2}
+    ordered_issues = sorted(
+        issues,
+        key=lambda iss: priority_rank.get(str(iss.priority).lower(), 3),
+    )
+
+    max_prompt_chars = 55_000
+    running_chars = len(messages[0][1])
+    issue_payloads: list[dict[str, object]] = []
+    for issue in ordered_issues:
+        item_payload = {
             "issue_id": issue.issue_id,
             "issue_category": issue.issue_category,
             "classification_context": str(issue.classification_context),
@@ -168,7 +177,22 @@ def _format_handoff_for_clarification(
             "can_defer": issue.can_defer,
             "can_exclude": issue.can_exclude,
         }
-        messages.append((issue.issue_id, json.dumps(payload, ensure_ascii=False)))
+        serialized_len = len(json.dumps(item_payload, ensure_ascii=False))
+        if issue_payloads and (running_chars + serialized_len) > max_prompt_chars:
+            break
+        issue_payloads.append(item_payload)
+        running_chars += serialized_len
+
+    if len(issue_payloads) <= 10:
+        for item in issue_payloads:
+            messages.append((str(item["issue_id"]), json.dumps(item, ensure_ascii=False)))
+    else:
+        batch_size = max(2, (len(issue_payloads) + 9) // 10)
+        for batch_idx, start in enumerate(range(0, len(issue_payloads), batch_size), start=1):
+            chunk = issue_payloads[start : start + batch_size]
+            messages.append(
+                (f"issues_batch_{batch_idx}", json.dumps({"items": chunk}, ensure_ascii=False))
+            )
 
     return messages
 

@@ -11,7 +11,19 @@ from datetime import UTC, datetime
 from app.db.base import RepositoryConflictError, RepositoryNotFoundError
 from app.schemas.api_projects import ProjectSummaryResponse
 from app.schemas.contracts import ProjectBrief, SourceRecord
+from app.schemas.enums import WorkflowStatus
 from app.schemas.project import Project
+
+_POST_ANALYSIS_STATUSES = frozenset(
+    {
+        WorkflowStatus.ANALYSIS_PENDING,
+        WorkflowStatus.ANALYSIS_COMPLETED,
+        WorkflowStatus.HUMAN_REVIEW_PENDING,
+        WorkflowStatus.CLARIFICATION_PENDING,
+        WorkflowStatus.DRAFT_BRIEF_AVAILABLE,
+        WorkflowStatus.BRIEF_REVIEWED,
+    }
+)
 
 
 class InMemoryProjectRepository:
@@ -124,10 +136,13 @@ class InMemoryProjectRepository:
                     f"Source '{source.source_id}' already exists in project '{project_id}'."
                 )
             stored_source = deepcopy(source)
+            should_mark_stale = project.analysis_stale or (
+                project.workflow_status in _POST_ANALYSIS_STATUSES
+            )
             updated_project = project.model_copy(
                 update={
                     "sources": [*project.sources, stored_source],
-                    "analysis_stale": True,
+                    "analysis_stale": should_mark_stale,
                     "updated_at": stored_source.created_at,
                 }
             )
@@ -175,10 +190,13 @@ class InMemoryProjectRepository:
             stored_source = deepcopy(source)
             new_sources = list(project.sources)
             new_sources[idx] = stored_source
+            should_mark_stale = project.analysis_stale or (
+                project.workflow_status in _POST_ANALYSIS_STATUSES
+            )
             self._projects[project_id] = project.model_copy(
                 update={
                     "sources": new_sources,
-                    "analysis_stale": True,
+                    "analysis_stale": should_mark_stale,
                     "updated_at": stored_source.updated_at or datetime.now(UTC),
                 }
             )
@@ -196,10 +214,13 @@ class InMemoryProjectRepository:
             if len(remaining) == len(project.sources):
                 return False
 
+            should_mark_stale = project.analysis_stale or (
+                project.workflow_status in _POST_ANALYSIS_STATUSES
+            )
             self._projects[project_id] = project.model_copy(
                 update={
                     "sources": remaining,
-                    "analysis_stale": True,
+                    "analysis_stale": should_mark_stale,
                     "updated_at": datetime.now(UTC),
                 }
             )

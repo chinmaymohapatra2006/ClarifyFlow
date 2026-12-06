@@ -331,7 +331,10 @@ class AmbiguityService:
             return result
         except BaseException as exc:
             if not owner_future.done():
-                owner_future.set_exception(exc)
+                if isinstance(exc, asyncio.CancelledError):
+                    owner_future.cancel()
+                else:
+                    owner_future.set_exception(exc)
             raise
         finally:
             self._ambiguity_run_store.clear_in_flight(

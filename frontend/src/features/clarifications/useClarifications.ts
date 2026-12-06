@@ -31,6 +31,25 @@ export function useClarifications(options: {
 
   const generateInFlightRef = useRef(false);
 
+  const refreshClarifications = useCallback(async (): Promise<ClarificationRunResult | null> => {
+    if (!isBackendSynced) return null;
+    try {
+      const latest = await getProjectClarifications(projectId);
+      setRunResult(latest);
+      setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
+      setError(null);
+      return latest;
+    } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 404) {
+        return null;
+      }
+      setError(
+        err instanceof ApiClientError ? err.message : "Unable to load clarification questions."
+      );
+      return null;
+    }
+  }, [projectId, isBackendSynced, sourcesSignature]);
+
   useEffect(() => {
     setRunResult(null);
     setCapturedSignature(null);
@@ -51,6 +70,9 @@ export function useClarifications(options: {
         if (err instanceof ApiClientError && err.statusCode === 404) {
           return;
         }
+        setError(
+          err instanceof ApiClientError ? err.message : "Unable to load clarification questions."
+        );
       }
     })();
 
@@ -151,10 +173,10 @@ export function useClarifications(options: {
 
   const isStale = Boolean(
     runResult &&
-      (runResult.is_stale ||
-        isAnalysisStale ||
-        (capturedSignature !== null && capturedSignature !== sourcesSignature) ||
-        (analysisResult && analysisResult.analysis_id !== runResult.analysis_run_id))
+    (runResult.is_stale ||
+      isAnalysisStale ||
+      (capturedSignature !== null && capturedSignature !== sourcesSignature) ||
+      (analysisResult && analysisResult.analysis_id !== runResult.analysis_run_id))
   );
 
   return {
@@ -163,6 +185,7 @@ export function useClarifications(options: {
     savingQuestionIds,
     error,
     isStale,
+    refreshClarifications,
     generateQuestions,
     patchQuestion,
     recordResponse,

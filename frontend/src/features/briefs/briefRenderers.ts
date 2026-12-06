@@ -143,10 +143,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     {
       block_id: "blk-prelim-deliverables",
       block_type: "deliverable_checklist",
-      text:
-        (brief.preliminary_deliverables ?? []).length > 0
-          ? null
-          : "None awaiting approval.",
+      text: (brief.preliminary_deliverables ?? []).length > 0 ? null : "None awaiting approval.",
       items: (brief.preliminary_deliverables ?? []).map((item) => ({
         title: item.title,
         body: item.description,
@@ -223,10 +220,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     {
       block_id: "blk-client-resp",
       block_type: "responsibility_list",
-      text:
-        (brief.client_responsibilities ?? []).length > 0
-          ? null
-          : "None explicitly assigned.",
+      text: (brief.client_responsibilities ?? []).length > 0 ? null : "None explicitly assigned.",
       items: (brief.client_responsibilities ?? []).map((r) => ({
         title: r.statement,
         body: "",
@@ -413,7 +407,11 @@ export const BriefMarkdownRenderer = {
           if (item.status_label && item.status_label !== "Client Approved") {
             metaParts.push(item.status_label);
           }
-          if (item.owner_label && item.owner_label !== "N/A" && item.owner_label !== "agreed_scope") {
+          if (
+            item.owner_label &&
+            item.owner_label !== "N/A" &&
+            item.owner_label !== "agreed_scope"
+          ) {
             metaParts.push(`Owner: ${item.owner_label}`);
           }
           const suffix = metaParts.length > 0 ? ` _(${metaParts.join(" · ")})_` : "";

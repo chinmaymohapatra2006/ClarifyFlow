@@ -138,9 +138,7 @@ export function AuthPanel() {
                 setMode((prev) => (prev === "signin" ? "signup" : "signin"));
               }}
             >
-              {mode === "signin"
-                ? "Need an account? Sign up"
-                : "Already have an account? Sign in"}
+              {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}
             </Button>
           </div>
         </form>

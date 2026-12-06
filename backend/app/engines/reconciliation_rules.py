@@ -497,14 +497,37 @@ def analyze_recorded_responses(
             warnings=warnings,
         )
 
-    # 4. Unrelated answer check (only if no direct match & topic clearly mismatches)
+    # 4. Unrelated answer check (cross-question redirection or topic keyword mismatch)
+    timeline_cues = (
+        "week",
+        "month",
+        "day",
+        "year",
+        "q1",
+        "q2",
+        "q3",
+        "q4",
+        "launch",
+        "deadline",
+    )
     if (
         topic == "timeline"
         and not _DATE_OR_DEADLINE_RE.search(raw_text)
         and not _AMBIGUOUS_VAGUE_RE.search(raw_text)
+        and not any(w in lowered for w in timeline_cues)
     ):
-        off_kws = ("blue", "color", "font", "logo", "page", "stripe", "razorpay")
-        if any(w in lowered for w in off_kws):
+        off_kws = (
+            "blue",
+            "color",
+            "font",
+            "logo",
+            "page",
+            "stripe",
+            "razorpay",
+            "paypal",
+            "hosting",
+        )
+        if cross_matches or any(w in lowered for w in off_kws):
             return DeterministicInterpretationBundle(
                 completeness="unrelated",
                 addresses_question=False,
@@ -528,8 +551,10 @@ def analyze_recorded_responses(
         and not _DEV_DELEGATE_RE.search(raw_text)
         and not has_negation
         and not _AMBIGUOUS_VAGUE_RE.search(raw_text)
+        and not any(w in lowered for w in ("payment", "gateway", "checkout", "card", "upi", "bank"))
     ):
-        if any(w in lowered for w in ("page", "pages", "blue", "december", "contact")):
+        pay_off_kws = ("page", "pages", "blue", "color", "font", "december", "contact")
+        if cross_matches or any(w in lowered for w in pay_off_kws):
             return DeterministicInterpretationBundle(
                 completeness="unrelated",
                 addresses_question=False,
@@ -543,6 +568,48 @@ def analyze_recorded_responses(
                 warnings=[
                     *warnings,
                     "Response did not address payment gateway selection.",
+                ],
+            )
+
+    if (
+        topic in {"performance", "platform", "pages", "contact_form", "coupons"}
+        and cross_matches
+        and not _AMBIGUOUS_VAGUE_RE.search(raw_text)
+    ):
+        topic_cues: dict[str, tuple[str, ...]] = {
+            "performance": (
+                "ms",
+                "sec",
+                "second",
+                "speed",
+                "fast",
+                "load",
+                "latency",
+                "performance",
+                "concurrent",
+                "user",
+            ),
+            "platform": ("web", "ios", "android", "mobile", "desktop", "browser", "app"),
+            "pages": ("page", "pages", "home", "about", "contact", "shop", "cart", "checkout"),
+            "contact_form": ("contact", "form", "field", "name", "email", "phone", "message"),
+            "coupons": ("coupon", "discount", "promo", "code", "voucher"),
+        }
+        if not any(cue in lowered for cue in topic_cues.get(topic, ())):
+            return DeterministicInterpretationBundle(
+                completeness="unrelated",
+                addresses_question=False,
+                interpreted_facts=[InterpretedFact(field="off_topic_note", value=raw_text)],
+                remaining_uncertainties=[
+                    "Recorded response addresses a different topic and leaves "
+                    f"'{question.question_text}' unanswered."
+                ],
+                cross_question_matches=cross_matches,
+                follow_up_questions=[question.question_text],
+                decision_ownership_effect=question.decision_owner,
+                proposals=cross_proposals,
+                warnings=[
+                    *warnings,
+                    "Response appears to answer another open question than the target topic.",
                 ],
             )
 

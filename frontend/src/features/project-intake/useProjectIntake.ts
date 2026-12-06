@@ -296,6 +296,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
   const [sessionListError, setSessionListError] = useState<string | null>(null);
 
   const inFlightRef = useRef(false);
+  const loadedBackendProjectIdRef = useRef<string | null>(null);
 
   const refreshSessionProjects = useCallback(async () => {
     setSessionListLoading(true);
@@ -316,6 +317,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
 
   useEffect(() => {
     if (!initialProjectId) return;
+    if (loadedBackendProjectIdRef.current === initialProjectId) return;
     let active = true;
     void (async () => {
       setIsSubmitting(true);
@@ -323,6 +325,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
       try {
         const loaded = await getProject(initialProjectId);
         if (active) {
+          loadedBackendProjectIdRef.current = loaded.project_id;
           dispatch({ type: "SYNC_FROM_BACKEND", project: loaded });
         }
       } catch (err) {
@@ -363,6 +366,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
           })
         : await createProject(toProjectCreateRequest(state.draft));
 
+      loadedBackendProjectIdRef.current = saved.project_id;
       dispatch({ type: "SYNC_FROM_BACKEND", project: saved });
       void refreshSessionProjects();
       return saved;
@@ -384,6 +388,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
 
     try {
       const project = await getProject(projectId);
+      loadedBackendProjectIdRef.current = project.project_id;
       dispatch({ type: "SYNC_FROM_BACKEND", project });
       return project;
     } catch (err) {
@@ -405,6 +410,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
       try {
         await deleteProject(projectId);
         if (state.draft.isBackendSynced && state.draft.project_id === projectId) {
+          loadedBackendProjectIdRef.current = null;
           dispatch({ type: "RESET_DRAFT", timestamp: new Date().toISOString() });
           setIntakeResult(null);
         }
@@ -492,7 +498,12 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
         setIsSubmitting(false);
       }
     },
-    [state.draft.isBackendSynced, state.draft.project_id, state.draft.sources, refreshSessionProjects]
+    [
+      state.draft.isBackendSynced,
+      state.draft.project_id,
+      state.draft.sources,
+      refreshSessionProjects,
+    ]
   );
 
   const addMeetingNotes = useCallback(
@@ -571,7 +582,12 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
         setIsSubmitting(false);
       }
     },
-    [state.draft.isBackendSynced, state.draft.project_id, state.draft.sources, refreshSessionProjects]
+    [
+      state.draft.isBackendSynced,
+      state.draft.project_id,
+      state.draft.sources,
+      refreshSessionProjects,
+    ]
   );
 
   const removeSource = useCallback(
@@ -613,10 +629,12 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
       let targetProjectId = state.draft.project_id;
       if (!state.draft.isBackendSynced) {
         const created = await createProject(toProjectCreateRequest(state.draft));
+        loadedBackendProjectIdRef.current = created.project_id;
         dispatch({ type: "SYNC_FROM_BACKEND", project: created });
         targetProjectId = created.project_id;
       }
       const response = await completeProjectIntake(targetProjectId);
+      loadedBackendProjectIdRef.current = response.project.project_id;
       dispatch({ type: "SYNC_FROM_BACKEND", project: response.project });
       setIntakeResult(response);
       void refreshSessionProjects();
@@ -639,6 +657,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
   }, []);
 
   const resetDraft = useCallback(() => {
+    loadedBackendProjectIdRef.current = null;
     setApiError(null);
     setIntakeResult(null);
     dispatch({ type: "RESET_DRAFT", timestamp: new Date().toISOString() });

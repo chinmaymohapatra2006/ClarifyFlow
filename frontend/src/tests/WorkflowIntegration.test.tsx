@@ -181,7 +181,9 @@ describe("Prompt 16 WorkflowProgressBar & Cross-Engine Integration", () => {
       />
     );
 
-    expect(screen.getByRole("navigation", { name: "Project Workflow Progress" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Project Workflow Progress" })
+    ).toBeInTheDocument();
     expect(screen.getByText(/Approval: not approved/i)).toBeInTheDocument();
     expect(screen.queryByText(/% complete/i)).not.toBeInTheDocument();
 
@@ -298,9 +300,7 @@ describe("Prompt 16 WorkflowProgressBar & Cross-Engine Integration", () => {
       </ThemeProvider>
     );
 
-    expect(
-      await screen.findByText(/Discovery & Clarification Workflow/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Discovery & Clarification Workflow/i)).toBeInTheDocument();
     expect(screen.getByText("Zero Unresolved Issues")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Generate Project Brief/i })).toBeInTheDocument();
 

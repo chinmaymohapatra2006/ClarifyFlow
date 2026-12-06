@@ -35,11 +35,23 @@ export function Card({
   );
 }
 
-export function CardHeader({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function CardHeader({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return <header className={`space-y-1 ${className}`}>{children}</header>;
 }
 
-export function CardTitle({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function CardTitle({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <h2 className={`text-base sm:text-lg font-semibold text-[var(--cf-text-primary)] ${className}`}>
       {children}

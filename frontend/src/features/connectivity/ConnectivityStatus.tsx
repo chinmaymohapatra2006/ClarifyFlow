@@ -37,17 +37,12 @@ interface ConnectivityPanelProps {
 
 export function ConnectivityPanel({ state, onRetry }: ConnectivityPanelProps) {
   return (
-    <Card
-      title="Backend Connectivity"
-      subtitle={`Configured API base URL: ${env.apiBaseUrl}`}
-    >
+    <Card title="Backend Connectivity" subtitle={`Configured API base URL: ${env.apiBaseUrl}`}>
       <div className="space-y-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
             <ConnectivityBadge state={state} />
-            {state.status === "checking" && (
-              <LoadingIndicator label="Contacting /api/health…" />
-            )}
+            {state.status === "checking" && <LoadingIndicator label="Contacting /api/health…" />}
             {state.status === "connected" && (
               <p className="text-sm text-[var(--cf-text-secondary)]">
                 Service{" "}

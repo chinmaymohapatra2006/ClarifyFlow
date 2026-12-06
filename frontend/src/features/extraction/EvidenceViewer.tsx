@@ -147,9 +147,7 @@ export function EvidenceListView({
                 {evItem.evidence.source_id} · Rev {evItem.source_revision}
               </span>
               <Badge
-                tone={
-                  evItem.evidence_origin === "freelancer_meeting_notes" ? "warning" : "neutral"
-                }
+                tone={evItem.evidence_origin === "freelancer_meeting_notes" ? "warning" : "neutral"}
               >
                 {formatSourceType(evItem.source_type)}
               </Badge>

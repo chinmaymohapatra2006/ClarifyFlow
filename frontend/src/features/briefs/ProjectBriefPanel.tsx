@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Clock,
   Copy,
+  Download,
   Edit3,
   Eye,
   FileCheck2,
@@ -18,7 +19,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -50,6 +51,7 @@ import { formatBriefForClipboard } from "./copyBrief";
 
 export interface ProjectBriefPanelProps {
   projectTitle: string;
+  resetKey?: string | number;
   isBackendSynced: boolean;
   analysisResult: AmbiguityAnalysisResult | null;
   isAnalysisStale: boolean;
@@ -138,6 +140,7 @@ function CollapsibleSection({
 
 export function ProjectBriefPanel({
   projectTitle,
+  resetKey,
   isBackendSynced,
   analysisResult,
   isAnalysisStale,
@@ -169,20 +172,69 @@ export function ProjectBriefPanel({
     null
   );
   const [inspectedEvidence, setInspectedEvidence] = useState<BriefEvidenceLink[]>([]);
+  const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+
+  useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      setUseAiWording(false);
+      setViewMode("structured");
+      setIsEditing(false);
+      setEditorDraft(null);
+      setSaveError(null);
+      setSaveSuccess(null);
+      setCopyStatus(null);
+      setInspectedEvidence([]);
+    }
+  }, [resetKey]);
 
   const handleCopyMarkdown = async () => {
     if (!activeBrief) return;
     const md = renderBriefAsMarkdown(activeBrief);
     try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(md);
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        throw new Error("Clipboard API unavailable in this browser.");
       }
+      await navigator.clipboard.writeText(md);
       setCopyStatus({ tone: "info", text: "Markdown brief copied to clipboard." });
       notify({ tone: "info", title: "Markdown brief copied" });
+    } catch (err) {
+      setCopyStatus({
+        tone: "error",
+        text:
+          err instanceof Error
+            ? `${err.message} Switch to Markdown Preview to copy manually.`
+            : "Clipboard access failed; switch to Markdown Preview to copy manually.",
+      });
+    }
+  };
+
+  const handleDownloadMarkdown = () => {
+    if (!activeBrief) return;
+    const md = renderBriefAsMarkdown(activeBrief);
+    const slug = (projectTitle || "clarifyflow-project")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const filename = `${slug || "clarifyflow-project"}-brief-v${activeBrief.version ?? 1}.md`;
+    try {
+      if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+        throw new Error("File download unavailable in this environment.");
+      }
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setCopyStatus({ tone: "info", text: `Downloaded Markdown brief (${filename}).` });
     } catch {
       setCopyStatus({
         tone: "error",
-        text: "Clipboard access failed; switch to Markdown Preview to copy manually.",
+        text: "Unable to download file automatically; open Markdown Preview to copy manually.",
       });
     }
   };
@@ -199,7 +251,10 @@ export function ProjectBriefPanel({
       void onGenerate({ use_ai_wording: useAiWording, force_regenerate: true });
     } else if (issue.action_target === "deliverables") {
       setViewMode("structured");
-      const el = typeof document !== "undefined" ? document.getElementById("brief-deliverables-heading") : null;
+      const el =
+        typeof document !== "undefined"
+          ? document.getElementById("brief-deliverables-heading")
+          : null;
       el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     }
   };
@@ -260,6 +315,13 @@ export function ProjectBriefPanel({
       .map((line) => line.trim())
       .filter(Boolean);
 
+    const nextSectionNotes = { ...(activeBrief.section_notes ?? {}) };
+    if (editorDraft.overviewNote.trim()) {
+      nextSectionNotes.project_overview = editorDraft.overviewNote.trim();
+    } else {
+      delete nextSectionNotes.project_overview;
+    }
+
     try {
       const updated = await onSaveEdits(briefId, {
         expected_revision: revision,
@@ -267,12 +329,7 @@ export function ProjectBriefPanel({
         project_objectives: objectives,
         target_users: editorDraft.targetUsers,
         timeline: editorDraft.timeline,
-        section_notes: {
-          ...(activeBrief.section_notes ?? {}),
-          ...(editorDraft.overviewNote.trim()
-            ? { project_overview: editorDraft.overviewNote.trim() }
-            : {}),
-        },
+        section_notes: nextSectionNotes,
         review_status: editorDraft.reviewStatus,
       });
       setIsEditing(false);
@@ -352,7 +409,9 @@ export function ProjectBriefPanel({
             {activeBrief?.generated_at && (
               <p className="text-xs text-[var(--cf-text-muted)]">
                 Generated {formatTimestamp(activeBrief.generated_at)}
-                {activeBrief.updated_at ? ` · Updated ${formatTimestamp(activeBrief.updated_at)}` : ""}
+                {activeBrief.updated_at
+                  ? ` · Updated ${formatTimestamp(activeBrief.updated_at)}`
+                  : ""}
                 {activeBrief.storage_notice ? ` · ${activeBrief.storage_notice}` : ""}
               </p>
             )}
@@ -409,6 +468,10 @@ export function ProjectBriefPanel({
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Copy Markdown</span>
                 </Button>
+                <Button variant="outline" size="sm" onClick={handleDownloadMarkdown}>
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Download .md</span>
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -431,9 +494,7 @@ export function ProjectBriefPanel({
             {briefList.items.map((item) => (
               <Button
                 key={item.brief_id ?? item.version}
-                variant={
-                  item.brief_id === activeBrief?.brief_id ? "primary" : "outline"
-                }
+                variant={item.brief_id === activeBrief?.brief_id ? "primary" : "outline"}
                 size="sm"
                 onClick={() => item.brief_id && onSelectVersion(item.brief_id)}
               >
@@ -701,9 +762,7 @@ export function ProjectBriefPanel({
                       value={editorDraft.reviewStatus}
                       onChange={(e) =>
                         setEditorDraft((prev) =>
-                          prev
-                            ? { ...prev, reviewStatus: e.target.value as ReviewStatus }
-                            : prev
+                          prev ? { ...prev, reviewStatus: e.target.value as ReviewStatus } : prev
                         )
                       }
                       className="w-full rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface)] px-3 py-1.5 text-sm text-[var(--cf-text-primary)]"
@@ -748,11 +807,11 @@ export function ProjectBriefPanel({
                     <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Copy Markdown</span>
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setViewMode("structured")}
-                  >
+                  <Button variant="outline" size="sm" onClick={handleDownloadMarkdown}>
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Download .md</span>
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setViewMode("structured")}>
                     Back to Structured View
                   </Button>
                 </div>
@@ -763,465 +822,557 @@ export function ProjectBriefPanel({
             </Card>
           ) : (
             <>
-          {/* Overview, Objectives, Target Users & Timeline */}
-          <CollapsibleSection
-            id="brief-overview"
-            title="Project Overview, Objectives & Timeline"
-            badge={
-              activeBrief.ai_wording_used ? (
-                <Badge tone="neutral">AI wording polish ({activeBrief.wording_provider})</Badge>
-              ) : (
-                <Badge tone="neutral">Deterministic composition</Badge>
-              )
-            }
-          >
-            <div className="space-y-3 text-xs text-[var(--cf-text-secondary)]">
-              <p className="cf-prose-width text-sm leading-relaxed text-[var(--cf-text-primary)]">
-                {activeBrief.overview || "To be confirmed."}
-              </p>
-              {activeBrief.section_notes?.project_overview && (
-                <p className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/40 px-3 py-1.5 text-xs">
-                  <strong>Saved review note:</strong> {activeBrief.section_notes.project_overview}
-                </p>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <p className="font-semibold text-[var(--cf-text-primary)]">Project Objectives</p>
-                  {(activeBrief.project_objectives ?? []).length > 0 ? (
-                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                      {(activeBrief.project_objectives ?? []).map((obj) => (
-                        <li key={obj}>{obj}</li>
-                      ))}
-                    </ul>
+              {/* Overview, Objectives, Target Users & Timeline */}
+              <CollapsibleSection
+                id="brief-overview"
+                title="Project Overview, Objectives & Timeline"
+                badge={
+                  activeBrief.ai_wording_used ? (
+                    <Badge tone="neutral">AI wording polish ({activeBrief.wording_provider})</Badge>
                   ) : (
-                    <p className="mt-1 text-[var(--cf-text-muted)]">To be confirmed.</p>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  <div>
-                    <p className="flex items-center gap-1 font-semibold text-[var(--cf-text-primary)]">
-                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Target Users</span>
-                    </p>
-                    <p className="mt-0.5">{activeBrief.target_users || "To be confirmed."}</p>
-                  </div>
-                  <div>
-                    <p className="flex items-center gap-1 font-semibold text-[var(--cf-text-primary)]">
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Timeline &amp; Deadlines</span>
-                    </p>
-                    <p className="mt-0.5">{activeBrief.timeline || "To be confirmed."}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CollapsibleSection>
-
-          {/* Deliverables Checklist: Strict Confirmed-Only vs Preliminary */}
-          <CollapsibleSection
-            id="brief-deliverables"
-            title="Deliverables Checklist (Client-Approved vs Preliminary)"
-            badge={
-              <Badge tone={activeBrief.confirmed_deliverables.length > 0 ? "success" : "warning"}>
-                {activeBrief.confirmed_deliverables.length} client-approved ·{" "}
-                {(activeBrief.preliminary_deliverables ?? []).length} awaiting approval
-              </Badge>
-            }
-          >
-            <div className="grid gap-4 lg:grid-cols-2">
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--cf-text-muted)]">
-                  Client-Approved Deliverables ({activeBrief.confirmed_deliverables.length})
-                </h4>
-                {activeBrief.confirmed_deliverables.length === 0 ? (
-                  <p className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-3 text-xs text-[var(--cf-text-secondary)]">
-                    No client-approved deliverables yet. Clear requirements remain awaiting explicit
-                    client approval.
+                    <Badge tone="neutral">Deterministic composition</Badge>
+                  )
+                }
+              >
+                <div className="space-y-3 text-xs text-[var(--cf-text-secondary)]">
+                  <p className="cf-prose-width text-sm leading-relaxed text-[var(--cf-text-primary)]">
+                    {activeBrief.overview || "To be confirmed."}
                   </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {activeBrief.confirmed_deliverables.map((item: DeliverableItem) => (
-                      <li
-                        key={item.requirement_id}
-                        className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] p-3 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="flex items-center gap-1.5 font-semibold text-[var(--cf-text-primary)]">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--cf-success)]" aria-hidden="true" />
-                            {item.title}
-                          </span>
-                          <Badge tone="success">Approved deliverable</Badge>
-                        </div>
-                        <p className="mt-1 text-[var(--cf-text-secondary)]">{item.description}</p>
-                        {(item.evidence_ids ?? []).length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => openEvidenceForIds(item.evidence_ids ?? [])}
-                            className="mt-1 text-[11px] font-medium text-[var(--cf-primary)] underline"
-                          >
-                            Inspect evidence ({item.evidence_ids?.length})
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--cf-text-muted)]">
-                  Preliminary Deliverables — Awaiting Approval (
-                  {(activeBrief.preliminary_deliverables ?? []).length})
-                </h4>
-                {(activeBrief.preliminary_deliverables ?? []).length === 0 ? (
-                  <p className="text-xs text-[var(--cf-text-muted)]">
-                    No unapproved supported deliverables listed.
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {(activeBrief.preliminary_deliverables ?? []).map((item: DeliverableItem) => (
-                      <li
-                        key={item.requirement_id}
-                        className="rounded-[var(--cf-radius-md)] border border-[var(--cf-warning-border)]/50 bg-[var(--cf-warning-bg)]/30 p-3 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-semibold text-[var(--cf-text-primary)]">
-                            {item.title}
-                          </span>
-                          <Badge tone="warning">
-                            {formatApprovalState(item.approval_state)} · Verification pending
-                          </Badge>
-                        </div>
-                        <p className="mt-1 text-[var(--cf-text-secondary)]">{item.description}</p>
-                        <p className="mt-1 text-[11px] text-[var(--cf-text-muted)]">
-                          {item.provenance_note}
-                        </p>
-                        {(item.evidence_ids ?? []).length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => openEvidenceForIds(item.evidence_ids ?? [])}
-                            className="mt-1 text-[11px] font-medium text-[var(--cf-primary)] underline"
-                          >
-                            Inspect evidence ({item.evidence_ids?.length})
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          </CollapsibleSection>
-
-          {/* Requirements & Pending Scope */}
-          <CollapsibleSection
-            id="brief-requirements"
-            title="Supported Requirements, Constraints & Pending Scope"
-            badge={
-              <Badge tone="neutral">
-                {(activeBrief.functional_requirements ?? []).length} functional ·{" "}
-                {(activeBrief.non_functional_requirements ?? []).length} quality ·{" "}
-                {(activeBrief.pending_scope ?? []).length} pending
-              </Badge>
-            }
-          >
-            <div className="space-y-3 text-xs">
-              {(activeBrief.functional_requirements ?? []).length > 0 && (
-                <div>
-                  <h4 className="mb-1.5 font-semibold text-[var(--cf-text-primary)]">
-                    Functional Requirements
-                  </h4>
-                  <ul className="space-y-1.5">
-                    {(activeBrief.functional_requirements ?? []).map((r) => (
-                      <li
-                        key={r.requirement_id}
-                        className="flex flex-wrap items-start justify-between gap-2 rounded border border-[var(--cf-border)] p-2.5"
-                      >
-                        <div>
-                          <span className="font-semibold text-[var(--cf-text-primary)]">
-                            {r.title}:
-                          </span>{" "}
-                          <span className="text-[var(--cf-text-secondary)]">{r.description}</span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge tone="neutral">{formatApprovalState(r.approval_state)}</Badge>
-                          {r.evidence_ids.length > 0 && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEvidenceForIds(r.evidence_ids)}
-                            >
-                              <FolderSearch className="h-3 w-3" aria-hidden="true" />
-                              <span>Evidence</span>
-                            </Button>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {(activeBrief.technical_constraints ?? []).length > 0 && (
-                <div>
-                  <h4 className="mb-1.5 font-semibold text-[var(--cf-text-primary)]">
-                    Non-Functional &amp; Technical / Budget Constraints
-                  </h4>
-                  <ul className="list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
-                    {(activeBrief.technical_constraints ?? []).map((c) => (
-                      <li key={c.constraint_id}>
-                        <span className="font-medium text-[var(--cf-text-primary)]">
-                          [{c.constraint_type}]
-                        </span>{" "}
-                        {c.statement}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {(activeBrief.pending_scope ?? []).length > 0 && (
-                <div>
-                  <h4 className="mb-1.5 font-semibold text-[var(--cf-warning-text)]">
-                    Unclear / Pending Verification Items
-                  </h4>
-                  <ul className="space-y-1">
-                    {(activeBrief.pending_scope ?? []).map((r) => (
-                      <li
-                        key={r.requirement_id}
-                        className="rounded border border-[var(--cf-warning-border)]/40 bg-[var(--cf-warning-bg)]/20 p-2"
-                      >
-                        <span className="font-semibold text-[var(--cf-text-primary)]">
-                          {r.title}:
-                        </span>{" "}
-                        <span className="text-[var(--cf-text-secondary)]">{r.description}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </CollapsibleSection>
-
-          {/* Responsibilities & Exclusions */}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <CollapsibleSection
-              id="brief-responsibilities"
-              title="Responsibilities (Client vs Developer)"
-            >
-              <div className="space-y-3 text-xs">
-                <div>
-                  <h4 className="font-semibold text-[var(--cf-text-primary)]">
-                    Client Responsibilities
-                  </h4>
-                  {(activeBrief.client_responsibilities ?? []).length > 0 ? (
-                    <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
-                      {(activeBrief.client_responsibilities ?? []).map((r) => (
-                        <li key={r.item_id}>{r.statement}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-1 text-[var(--cf-text-muted)]">
-                      No explicit client obligations listed.
+                  {activeBrief.section_notes?.project_overview && (
+                    <p className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/40 px-3 py-1.5 text-xs">
+                      <strong>Saved review note:</strong>{" "}
+                      {activeBrief.section_notes.project_overview}
                     </p>
                   )}
-                </div>
-
-                <div>
-                  <h4 className="font-semibold text-[var(--cf-text-primary)]">
-                    Developer Responsibilities
-                  </h4>
-                  {(activeBrief.developer_responsibilities ?? []).length > 0 ? (
-                    <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
-                      {(activeBrief.developer_responsibilities ?? []).map((r) => (
-                        <li key={r.item_id}>{r.statement}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-1 text-[var(--cf-text-muted)]">
-                      Implementation tasks follow confirmed positive deliverables.
-                    </p>
-                  )}
-                </div>
-
-                {(activeBrief.unassigned_responsibilities ?? []).length > 0 && (
-                  <div>
-                    <h4 className="font-semibold text-[var(--cf-warning-text)]">
-                      Ownership To Be Confirmed
-                    </h4>
-                    <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
-                      {(activeBrief.unassigned_responsibilities ?? []).map((r) => (
-                        <li key={r.item_id}>{r.statement}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              id="brief-exclusions-tentative"
-              title="Explicit Exclusions & Tentative Future Scope"
-            >
-              <div className="space-y-3 text-xs">
-                <div>
-                  <h4 className="flex items-center gap-1 font-semibold text-[var(--cf-danger-text)]">
-                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Excluded Scope ({(activeBrief.explicit_exclusions ?? []).length})</span>
-                  </h4>
-                  {(activeBrief.explicit_exclusions ?? []).length > 0 ? (
-                    <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
-                      {(activeBrief.explicit_exclusions ?? []).map((ex) => (
-                        <li key={ex.requirement_id}>
-                          <strong>{ex.title}:</strong> {ex.description}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-1 text-[var(--cf-text-muted)]">
-                      No explicit exclusions documented.
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <h4 className="font-semibold text-[var(--cf-text-primary)]">
-                    Tentative / Future Ideas ({(activeBrief.tentative_future_scope ?? []).length})
-                  </h4>
-                  {(activeBrief.tentative_future_scope ?? []).length > 0 ? (
-                    <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
-                      {(activeBrief.tentative_future_scope ?? []).map((t) => (
-                        <li key={t.requirement_id}>
-                          <strong>{t.title}:</strong> {t.description} (Tentative — not approved)
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-1 text-[var(--cf-text-muted)]">No tentative items recorded.</p>
-                  )}
-                </div>
-              </div>
-            </CollapsibleSection>
-          </div>
-
-          {/* Pending Decisions, Conflicts & Developer Proposals */}
-          <CollapsibleSection
-            id="brief-pending-decisions"
-            title="Pending Decisions, Conflicts & Developer Proposals"
-            badge={
-              <Badge tone="warning">
-                {(activeBrief.unresolved_decisions ?? []).length} pending decision(s)
-              </Badge>
-            }
-          >
-            <div className="space-y-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[var(--cf-text-secondary)]">
-                  Unresolved items remain open even after generating this draft.
-                </p>
-                <Button variant="outline" size="sm" onClick={onNavigateToClarifications}>
-                  <MessageSquareMore className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Open Clarifications</span>
-                </Button>
-              </div>
-
-              {(activeBrief.unresolved_decisions ?? []).length > 0 && (
-                <ul className="space-y-2">
-                  {(activeBrief.unresolved_decisions ?? []).map((d) => (
-                    <li
-                      key={`${d.issue_id}-${d.related_question_id ?? "none"}`}
-                      className="rounded border border-[var(--cf-border)] p-2.5"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone={d.priority === "blocking" ? "error" : "warning"}>
-                          {d.priority}
-                        </Badge>
-                        <span className="font-semibold text-[var(--cf-text-primary)]">
-                          {d.title}
-                        </span>
-                        <Badge tone="neutral">{d.decision_status}</Badge>
-                      </div>
-                      <p className="mt-1 text-[var(--cf-text-secondary)]">{d.reason}</p>
-                      <p className="mt-0.5 text-[11px] text-[var(--cf-text-muted)]">
-                        Owner: {formatDecisionOwner(d.decision_owner)} · Approval:{" "}
-                        {formatApprovalState(d.approval_state)}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="font-semibold text-[var(--cf-text-primary)]">
+                        Project Objectives
                       </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {(activeBrief.conflicts ?? []).length > 0 && (
-                <div className="rounded border border-[var(--cf-danger-border)] bg-[var(--cf-danger-bg)]/40 p-3">
-                  <h4 className="flex items-center gap-1 font-semibold text-[var(--cf-danger-text)]">
-                    <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Conflicts Requiring Review</span>
-                  </h4>
-                  <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-primary)]">
-                    {(activeBrief.conflicts ?? []).map((c) => (
-                      <li key={c.conflict_id}>
-                        <strong>{c.title}:</strong> {c.description}
-                      </li>
-                    ))}
-                  </ul>
+                      {(activeBrief.project_objectives ?? []).length > 0 ? (
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                          {(activeBrief.project_objectives ?? []).map((obj) => (
+                            <li key={obj}>{obj}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-[var(--cf-text-muted)]">To be confirmed.</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <div>
+                        <p className="flex items-center gap-1 font-semibold text-[var(--cf-text-primary)]">
+                          <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Target Users</span>
+                        </p>
+                        <p className="mt-0.5">{activeBrief.target_users || "To be confirmed."}</p>
+                      </div>
+                      <div>
+                        <p className="flex items-center gap-1 font-semibold text-[var(--cf-text-primary)]">
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Timeline &amp; Deadlines</span>
+                        </p>
+                        <p className="mt-0.5">{activeBrief.timeline || "To be confirmed."}</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              )}
+              </CollapsibleSection>
 
-              {(activeBrief.assumptions_and_proposals ?? []).length > 0 && (
-                <div>
-                  <h4 className="font-semibold text-[var(--cf-text-primary)]">
-                    Developer Proposals &amp; Unapproved Assumptions
-                  </h4>
-                  <ul className="mt-1 space-y-1">
-                    {(activeBrief.assumptions_and_proposals ?? []).map((p) => (
-                      <li
-                        key={p.proposal_id}
-                        className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-2"
-                      >
-                        <strong>{p.title}:</strong> {p.proposed_value} (
-                        {formatApprovalState(p.approval_state)})
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </CollapsibleSection>
-
-          {/* Evidence Inspection Panel (when user clicks Inspect Evidence) */}
-          {inspectedEvidence.length > 0 && (
-            <Card className="space-y-2 border border-[var(--cf-primary)]/40">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--cf-text-primary)]">
-                  Linked Source Evidence ({inspectedEvidence.length})
-                </h3>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setInspectedEvidence([])}
-                >
-                  Close Evidence View
-                </Button>
-              </div>
-              <ul className="space-y-2 text-xs">
-                {inspectedEvidence.map((ev) => (
-                  <li
-                    key={ev.evidence_id}
-                    className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-2.5"
+              {/* Deliverables Checklist: Strict Confirmed-Only vs Preliminary */}
+              <CollapsibleSection
+                id="brief-deliverables"
+                title="Deliverables Checklist (Client-Approved vs Preliminary)"
+                badge={
+                  <Badge
+                    tone={activeBrief.confirmed_deliverables.length > 0 ? "success" : "warning"}
                   >
-                    <p className="font-semibold text-[var(--cf-text-primary)]">
-                      {ev.source_title || formatSourceType(ev.source_type)} (
-                      {formatSourceType(ev.source_type)}) ·{" "}
-                      {formatConfirmationState(ev.client_confirmation)}
+                    {activeBrief.confirmed_deliverables.length} client-approved ·{" "}
+                    {(activeBrief.preliminary_deliverables ?? []).length} awaiting approval
+                  </Badge>
+                }
+              >
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--cf-text-muted)]">
+                      Client-Approved Deliverables ({activeBrief.confirmed_deliverables.length})
+                    </h4>
+                    {activeBrief.confirmed_deliverables.length === 0 ? (
+                      <p className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-3 text-xs text-[var(--cf-text-secondary)]">
+                        No client-approved deliverables yet. Clear requirements remain awaiting
+                        explicit client approval.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {activeBrief.confirmed_deliverables.map((item: DeliverableItem) => (
+                          <li
+                            key={item.requirement_id}
+                            className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] p-3 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <span className="flex items-center gap-1.5 font-semibold text-[var(--cf-text-primary)]">
+                                <CheckCircle2
+                                  className="h-3.5 w-3.5 text-[var(--cf-success)]"
+                                  aria-hidden="true"
+                                />
+                                {item.title}
+                              </span>
+                              <Badge tone="success">Approved deliverable</Badge>
+                            </div>
+                            <p className="mt-1 text-[var(--cf-text-secondary)]">
+                              {item.description}
+                            </p>
+                            {(item.evidence_ids ?? []).length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => openEvidenceForIds(item.evidence_ids ?? [])}
+                                className="mt-1 text-[11px] font-medium text-[var(--cf-primary)] underline"
+                              >
+                                Inspect evidence ({item.evidence_ids?.length})
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--cf-text-muted)]">
+                      Preliminary Deliverables — Awaiting Approval (
+                      {(activeBrief.preliminary_deliverables ?? []).length})
+                    </h4>
+                    {(activeBrief.preliminary_deliverables ?? []).length === 0 ? (
+                      <p className="text-xs text-[var(--cf-text-muted)]">
+                        No unapproved supported deliverables listed.
+                      </p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {(activeBrief.preliminary_deliverables ?? []).map(
+                          (item: DeliverableItem) => (
+                            <li
+                              key={item.requirement_id}
+                              className="rounded-[var(--cf-radius-md)] border border-[var(--cf-warning-border)]/50 bg-[var(--cf-warning-bg)]/30 p-3 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-1">
+                                <span className="font-semibold text-[var(--cf-text-primary)]">
+                                  {item.title}
+                                </span>
+                                <Badge tone="warning">
+                                  {formatApprovalState(item.approval_state)} · Verification pending
+                                </Badge>
+                              </div>
+                              <p className="mt-1 text-[var(--cf-text-secondary)]">
+                                {item.description}
+                              </p>
+                              <p className="mt-1 text-[11px] text-[var(--cf-text-muted)]">
+                                {item.provenance_note}
+                              </p>
+                              {(item.evidence_ids ?? []).length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEvidenceForIds(item.evidence_ids ?? [])}
+                                  className="mt-1 text-[11px] font-medium text-[var(--cf-primary)] underline"
+                                >
+                                  Inspect evidence ({item.evidence_ids?.length})
+                                </button>
+                              )}
+                            </li>
+                          )
+                        )}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </CollapsibleSection>
+
+              {/* Requirements & Pending Scope */}
+              <CollapsibleSection
+                id="brief-requirements"
+                title="Supported Requirements, Constraints & Pending Scope"
+                badge={
+                  <Badge tone="neutral">
+                    {(activeBrief.functional_requirements ?? []).length} functional ·{" "}
+                    {(activeBrief.non_functional_requirements ?? []).length} quality ·{" "}
+                    {(activeBrief.pending_scope ?? []).length} pending
+                  </Badge>
+                }
+              >
+                <div className="space-y-3 text-xs">
+                  {(activeBrief.functional_requirements ?? []).length > 0 && (
+                    <div>
+                      <h4 className="mb-1.5 font-semibold text-[var(--cf-text-primary)]">
+                        Functional Requirements
+                      </h4>
+                      <ul className="space-y-1.5">
+                        {(activeBrief.functional_requirements ?? []).map((r) => (
+                          <li
+                            key={r.requirement_id}
+                            className="flex flex-wrap items-start justify-between gap-2 rounded border border-[var(--cf-border)] p-2.5"
+                          >
+                            <div>
+                              <span className="font-semibold text-[var(--cf-text-primary)]">
+                                {r.title}:
+                              </span>{" "}
+                              <span className="text-[var(--cf-text-secondary)]">
+                                {r.description}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge tone="neutral">{formatApprovalState(r.approval_state)}</Badge>
+                              {r.evidence_ids.length > 0 && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openEvidenceForIds(r.evidence_ids)}
+                                >
+                                  <FolderSearch className="h-3 w-3" aria-hidden="true" />
+                                  <span>Evidence</span>
+                                </Button>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {(activeBrief.non_functional_requirements ?? []).length > 0 && (
+                    <div>
+                      <h4 className="mb-1.5 font-semibold text-[var(--cf-text-primary)]">
+                        Non-Functional &amp; Quality Requirements
+                      </h4>
+                      <ul className="space-y-1.5">
+                        {(activeBrief.non_functional_requirements ?? []).map((r) => (
+                          <li
+                            key={r.requirement_id}
+                            className="flex flex-wrap items-start justify-between gap-2 rounded border border-[var(--cf-border)] p-2.5"
+                          >
+                            <div>
+                              <span className="font-semibold text-[var(--cf-text-primary)]">
+                                {r.title}:
+                              </span>{" "}
+                              <span className="text-[var(--cf-text-secondary)]">
+                                {r.description}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge tone="neutral">{formatApprovalState(r.approval_state)}</Badge>
+                              {r.evidence_ids.length > 0 && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openEvidenceForIds(r.evidence_ids)}
+                                >
+                                  <FolderSearch className="h-3 w-3" aria-hidden="true" />
+                                  <span>Evidence</span>
+                                </Button>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {(activeBrief.technical_constraints ?? []).length > 0 && (
+                    <div>
+                      <h4 className="mb-1.5 font-semibold text-[var(--cf-text-primary)]">
+                        Non-Functional &amp; Technical / Budget Constraints
+                      </h4>
+                      <ul className="list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
+                        {(activeBrief.technical_constraints ?? []).map((c) => (
+                          <li key={c.constraint_id}>
+                            <span className="font-medium text-[var(--cf-text-primary)]">
+                              [{c.constraint_type}]
+                            </span>{" "}
+                            {c.statement}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {(activeBrief.pending_scope ?? []).length > 0 && (
+                    <div>
+                      <h4 className="mb-1.5 font-semibold text-[var(--cf-warning-text)]">
+                        Unclear / Pending Verification Items
+                      </h4>
+                      <ul className="space-y-1">
+                        {(activeBrief.pending_scope ?? []).map((r) => (
+                          <li
+                            key={r.requirement_id}
+                            className="rounded border border-[var(--cf-warning-border)]/40 bg-[var(--cf-warning-bg)]/20 p-2"
+                          >
+                            <span className="font-semibold text-[var(--cf-text-primary)]">
+                              {r.title}:
+                            </span>{" "}
+                            <span className="text-[var(--cf-text-secondary)]">{r.description}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </CollapsibleSection>
+
+              {/* Responsibilities & Exclusions */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <CollapsibleSection
+                  id="brief-responsibilities"
+                  title="Responsibilities (Client vs Developer)"
+                >
+                  <div className="space-y-3 text-xs">
+                    <div>
+                      <h4 className="font-semibold text-[var(--cf-text-primary)]">
+                        Client Responsibilities
+                      </h4>
+                      {(activeBrief.client_responsibilities ?? []).length > 0 ? (
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
+                          {(activeBrief.client_responsibilities ?? []).map((r) => (
+                            <li key={r.item_id}>{r.statement}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-[var(--cf-text-muted)]">
+                          No explicit client obligations listed.
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold text-[var(--cf-text-primary)]">
+                        Developer Responsibilities
+                      </h4>
+                      {(activeBrief.developer_responsibilities ?? []).length > 0 ? (
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
+                          {(activeBrief.developer_responsibilities ?? []).map((r) => (
+                            <li key={r.item_id}>{r.statement}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-[var(--cf-text-muted)]">
+                          Implementation tasks follow confirmed positive deliverables.
+                        </p>
+                      )}
+                    </div>
+
+                    {(activeBrief.unassigned_responsibilities ?? []).length > 0 && (
+                      <div>
+                        <h4 className="font-semibold text-[var(--cf-warning-text)]">
+                          Ownership To Be Confirmed
+                        </h4>
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
+                          {(activeBrief.unassigned_responsibilities ?? []).map((r) => (
+                            <li key={r.item_id}>{r.statement}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  id="brief-exclusions-tentative"
+                  title="Explicit Exclusions & Tentative Future Scope"
+                >
+                  <div className="space-y-3 text-xs">
+                    <div>
+                      <h4 className="flex items-center gap-1 font-semibold text-[var(--cf-danger-text)]">
+                        <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          Excluded Scope ({(activeBrief.explicit_exclusions ?? []).length})
+                        </span>
+                      </h4>
+                      {(activeBrief.explicit_exclusions ?? []).length > 0 ? (
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
+                          {(activeBrief.explicit_exclusions ?? []).map((ex) => (
+                            <li key={ex.requirement_id}>
+                              <strong>{ex.title}:</strong> {ex.description}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-[var(--cf-text-muted)]">
+                          No explicit exclusions documented.
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold text-[var(--cf-text-primary)]">
+                        Tentative / Future Ideas (
+                        {(activeBrief.tentative_future_scope ?? []).length})
+                      </h4>
+                      {(activeBrief.tentative_future_scope ?? []).length > 0 ? (
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-secondary)]">
+                          {(activeBrief.tentative_future_scope ?? []).map((t) => (
+                            <li key={t.requirement_id}>
+                              <strong>{t.title}:</strong> {t.description} (Tentative — not approved)
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-1 text-[var(--cf-text-muted)]">
+                          No tentative items recorded.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </CollapsibleSection>
+              </div>
+
+              {/* Pending Decisions, Conflicts & Developer Proposals */}
+              <CollapsibleSection
+                id="brief-pending-decisions"
+                title="Pending Decisions, Conflicts & Developer Proposals"
+                badge={
+                  <Badge tone="warning">
+                    {(activeBrief.unresolved_decisions ?? []).length} pending decision(s)
+                  </Badge>
+                }
+              >
+                <div className="space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[var(--cf-text-secondary)]">
+                      Unresolved items remain open even after generating this draft.
                     </p>
-                    <blockquote className="mt-1 border-l-2 border-[var(--cf-primary)] pl-2 italic text-[var(--cf-text-secondary)]">
-                      &ldquo;{ev.quoted_text}&rdquo;
-                    </blockquote>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+                    <Button variant="outline" size="sm" onClick={onNavigateToClarifications}>
+                      <MessageSquareMore className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Open Clarifications</span>
+                    </Button>
+                  </div>
+
+                  {(activeBrief.unresolved_decisions ?? []).length > 0 && (
+                    <ul className="space-y-2">
+                      {(activeBrief.unresolved_decisions ?? []).map((d) => (
+                        <li
+                          key={`${d.issue_id}-${d.related_question_id ?? "none"}`}
+                          className="rounded border border-[var(--cf-border)] p-2.5"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge tone={d.priority === "blocking" ? "error" : "warning"}>
+                              {d.priority}
+                            </Badge>
+                            <span className="font-semibold text-[var(--cf-text-primary)]">
+                              {d.title}
+                            </span>
+                            <Badge tone="neutral">{d.decision_status}</Badge>
+                          </div>
+                          <p className="mt-1 text-[var(--cf-text-secondary)]">{d.reason}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--cf-text-muted)]">
+                            Owner: {formatDecisionOwner(d.decision_owner)} · Approval:{" "}
+                            {formatApprovalState(d.approval_state)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {(activeBrief.conflicts ?? []).length > 0 && (
+                    <div className="rounded border border-[var(--cf-danger-border)] bg-[var(--cf-danger-bg)]/40 p-3">
+                      <h4 className="flex items-center gap-1 font-semibold text-[var(--cf-danger-text)]">
+                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Conflicts Requiring Review</span>
+                      </h4>
+                      <ul className="mt-1 list-disc space-y-1 pl-4 text-[var(--cf-text-primary)]">
+                        {(activeBrief.conflicts ?? []).map((c) => (
+                          <li key={c.conflict_id}>
+                            <strong>{c.title}:</strong> {c.description}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {(activeBrief.assumptions_and_proposals ?? []).length > 0 && (
+                    <div>
+                      <h4 className="font-semibold text-[var(--cf-text-primary)]">
+                        Developer Proposals &amp; Unapproved Assumptions
+                      </h4>
+                      <ul className="mt-1 space-y-1">
+                        {(activeBrief.assumptions_and_proposals ?? []).map((p) => (
+                          <li
+                            key={p.proposal_id}
+                            className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-2"
+                          >
+                            <strong>{p.title}:</strong> {p.proposed_value} (
+                            {formatApprovalState(p.approval_state)})
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </CollapsibleSection>
+
+              {/* Applied Revision Audit Trail */}
+              {(activeBrief.revision_history ?? []).length > 0 && (
+                <CollapsibleSection
+                  id="brief-revisions"
+                  title="Brief Revision History"
+                  defaultOpen={false}
+                  badge={
+                    <Badge tone="neutral">
+                      {(activeBrief.revision_history ?? []).length} entry
+                      {(activeBrief.revision_history ?? []).length === 1 ? "" : " entries"}
+                    </Badge>
+                  }
+                >
+                  <ul className="space-y-2 text-xs">
+                    {(activeBrief.revision_history ?? []).map((rev) => (
+                      <li
+                        key={`${rev.version}-${rev.revision}-${rev.created_at}`}
+                        className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-[var(--cf-text-primary)]">
+                            v{rev.version} · Rev {rev.revision} ({rev.event_type.replace(/_/g, " ")}
+                            )
+                          </span>
+                          <span className="text-[11px] text-[var(--cf-text-muted)]">
+                            {formatTimestamp(rev.created_at)} · By {rev.edited_by}
+                          </span>
+                        </div>
+                        {rev.note && (
+                          <p className="mt-1 text-[var(--cf-text-secondary)]">{rev.note}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </CollapsibleSection>
+              )}
+
+              {/* Evidence Inspection Panel (when user clicks Inspect Evidence) */}
+              {inspectedEvidence.length > 0 && (
+                <Card className="space-y-2 border border-[var(--cf-primary)]/40">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--cf-text-primary)]">
+                      Linked Source Evidence ({inspectedEvidence.length})
+                    </h3>
+                    <Button variant="outline" size="sm" onClick={() => setInspectedEvidence([])}>
+                      Close Evidence View
+                    </Button>
+                  </div>
+                  <ul className="space-y-2 text-xs">
+                    {inspectedEvidence.map((ev) => (
+                      <li
+                        key={ev.evidence_id}
+                        className="rounded border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 p-2.5"
+                      >
+                        <p className="font-semibold text-[var(--cf-text-primary)]">
+                          {ev.source_title || formatSourceType(ev.source_type)} (
+                          {formatSourceType(ev.source_type)}) ·{" "}
+                          {formatConfirmationState(ev.client_confirmation)}
+                        </p>
+                        <blockquote className="mt-1 border-l-2 border-[var(--cf-primary)] pl-2 italic text-[var(--cf-text-secondary)]">
+                          &ldquo;{ev.quoted_text}&rdquo;
+                        </blockquote>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
             </>
           )}
         </div>

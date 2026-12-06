@@ -10,13 +10,8 @@ export function useAmbiguityAnalysis(options: {
   extractionResult: ExtractionRunResult | null;
   isExtractionStale: boolean;
 }) {
-  const {
-    projectId,
-    isBackendSynced,
-    sourcesSignature,
-    extractionResult,
-    isExtractionStale,
-  } = options;
+  const { projectId, isBackendSynced, sourcesSignature, extractionResult, isExtractionStale } =
+    options;
 
   const [analysisResult, setAnalysisResult] = useState<AmbiguityAnalysisResult | null>(null);
   const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
@@ -24,6 +19,23 @@ export function useAmbiguityAnalysis(options: {
   const [error, setError] = useState<string | null>(null);
 
   const inFlightRef = useRef(false);
+
+  const refreshAnalysis = useCallback(async () => {
+    if (!isBackendSynced) return null;
+    try {
+      const latest = await getLatestAmbiguityAnalysis(projectId);
+      setAnalysisResult(latest);
+      setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
+      setError(null);
+      return latest;
+    } catch (err) {
+      if (err instanceof ApiClientError && err.statusCode === 404) {
+        return null;
+      }
+      setError(err instanceof ApiClientError ? err.message : "Unable to load ambiguity analysis.");
+      return null;
+    }
+  }, [projectId, isBackendSynced, sourcesSignature]);
 
   useEffect(() => {
     setAnalysisResult(null);
@@ -45,6 +57,9 @@ export function useAmbiguityAnalysis(options: {
         if (err instanceof ApiClientError && err.statusCode === 404) {
           return;
         }
+        setError(
+          err instanceof ApiClientError ? err.message : "Unable to load ambiguity analysis."
+        );
       }
     })();
 
@@ -80,10 +95,10 @@ export function useAmbiguityAnalysis(options: {
 
   const isStale = Boolean(
     analysisResult &&
-      (analysisResult.is_stale ||
-        isExtractionStale ||
-        (capturedSignature !== null && capturedSignature !== sourcesSignature) ||
-        (extractionResult && extractionResult.run_id !== analysisResult.extraction_run_id))
+    (analysisResult.is_stale ||
+      isExtractionStale ||
+      (capturedSignature !== null && capturedSignature !== sourcesSignature) ||
+      (extractionResult && extractionResult.run_id !== analysisResult.extraction_run_id))
   );
 
   return {
@@ -91,6 +106,7 @@ export function useAmbiguityAnalysis(options: {
     isProcessing,
     error,
     isStale,
+    refreshAnalysis,
     runAnalysis,
   };
 }

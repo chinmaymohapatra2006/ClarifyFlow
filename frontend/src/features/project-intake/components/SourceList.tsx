@@ -61,8 +61,7 @@ export function SourceList({
         {sources.map((src, index) => {
           const isExpanded = Boolean(expandedIds[src.source_id]);
           const isLong = src.content.length > 240;
-          const previewText =
-            isLong && !isExpanded ? `${src.content.slice(0, 240)}…` : src.content;
+          const previewText = isLong && !isExpanded ? `${src.content.slice(0, 240)}…` : src.content;
           const isMeetingNote = src.evidence_origin === "freelancer_meeting_notes";
 
           return (
@@ -160,11 +159,7 @@ export function SourceList({
 
               {isLong && (
                 <div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => toggleExpand(src.source_id)}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => toggleExpand(src.source_id)}>
                     {isExpanded ? (
                       <>
                         <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />

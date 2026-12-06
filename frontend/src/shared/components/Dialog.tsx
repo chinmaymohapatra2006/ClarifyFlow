@@ -25,6 +25,8 @@ export function Dialog({
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -43,7 +45,7 @@ export function Dialog({
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -77,7 +79,7 @@ export function Dialog({
       document.body.style.overflow = prevOverflow;
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -114,12 +116,7 @@ export function Dialog({
               </p>
             )}
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Close dialog"
-            onClick={onClose}
-          >
+          <Button variant="ghost" size="icon" aria-label="Close dialog" onClick={onClose}>
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>

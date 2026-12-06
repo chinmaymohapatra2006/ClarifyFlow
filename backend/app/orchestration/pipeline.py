@@ -24,7 +24,8 @@ class AnalysisPipeline:
         self._brief = brief_engine
 
     async def execute(self, project_id: str, sources: list[SourceRecord]) -> ProjectBrief:
-        """Run the full discovery pipeline (implemented in a later prompt)."""
+        """Legacy architectural boundary stub; production orchestration uses WorkflowService."""
         raise NotImplementedError(
-            "AnalysisPipeline.execute is not implemented in Prompt 2."
+            "AnalysisPipeline.execute is a Prompt 2 boundary stub; "
+            "use WorkflowService.run_step instead."
         )

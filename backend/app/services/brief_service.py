@@ -384,6 +384,10 @@ class BriefService:
             if not owner_future.done():
                 owner_future.set_exception(err)
             raise err from exc
+        except BaseException:
+            if not owner_future.done():
+                owner_future.cancel()
+            raise
         finally:
             self._flights.clear_in_flight(
                 owner_id, project_id, current_fp, payload.use_ai_wording, owner_future

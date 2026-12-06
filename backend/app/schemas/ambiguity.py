@@ -10,7 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.providers.base import AIProviderKind
 from app.schemas.enums import (
     ApprovalState,
+    ClientConfirmationState,
     DecisionOwner,
+    EvidenceOrigin,
     PriorityLevel,
     RequirementClassification,
     ReviewStatus,
@@ -401,6 +403,45 @@ def build_engine3_handoff(analysis: AmbiguityAnalysisResult) -> Engine3HandoffPa
             )
         else:
             confirmed_context.append(assess)
+            is_meeting_only_unverified = (
+                not assess.is_explicit_exclusion
+                and not assess.is_tentative
+                and bool(assess.evidence)
+                and all(
+                    ev.evidence_origin == EvidenceOrigin.FREELANCER_MEETING_NOTES
+                    and ev.client_confirmation == ClientConfirmationState.UNVERIFIED
+                    for ev in assess.evidence
+                )
+            )
+            if is_meeting_only_unverified:
+                unresolved.append(
+                    Engine3UnresolvedIssue(
+                        issue_id=f"MTG-{assess.requirement_id}",
+                        project_id=analysis.project_id,
+                        analysis_run_id=analysis.analysis_id,
+                        issue_category="unverified_meeting_note",
+                        classification_context=RequirementClassification.CONFIRMED,
+                        title=assess.title,
+                        explanation=(
+                            "Recorded only in freelancer meeting/call notes; confirm directly "
+                            "with client before treating as verified client scope."
+                        ),
+                        priority=assess.priority,
+                        priority_reason=(
+                            "Meeting-note-only items require direct client confirmation."
+                        ),
+                        related_requirement_ids=[assess.requirement_id],
+                        source_ids=list(assess.source_ids),
+                        evidence_ids=ev_ids,
+                        scope_type=assess.scope_type,
+                        existing_decision_owner=assess.decision_owner,
+                        recommended_clarification_approach="client_must_choose",
+                        can_defer=True,
+                        can_exclude=True,
+                        review_status=assess.review_status,
+                        approval_state=ApprovalState.NOT_APPROVED,
+                    )
+                )
 
     return Engine3HandoffPayload(
         project_id=analysis.project_id,

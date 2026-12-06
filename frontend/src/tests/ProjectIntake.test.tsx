@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { AuthProvider } from "../features/auth/AuthContext";
+import { NewProjectPage } from "../pages/NewProjectPage";
 import { ProjectIntakeWorkspace } from "../features/project-intake/ProjectIntakeWorkspace";
 import { ToastProvider } from "../shared/components/ToastContext";
 import { ThemeProvider } from "../theme/ThemeContext";
@@ -224,7 +226,9 @@ describe("ProjectIntakeWorkspace with backend API integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm Remove" }));
 
     await waitFor(() => {
-      expect(screen.queryByRole("article", { name: "Source src_server_001" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("article", { name: "Source src_server_001" })
+      ).not.toBeInTheDocument();
     });
 
     // Complete intake on Review tab
@@ -259,5 +263,107 @@ describe("ProjectIntakeWorkspace with backend API integration", () => {
 
     await screen.findByText(/Backend request failed/i);
     expect(screen.getByLabelText(/Project Title/i)).toHaveValue("Offline Test Project");
+  });
+
+  it("preserves unsaved source drafts across inner and outer tab switches", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [], total: 0, storage_mode: "in_memory_development" }),
+      })
+    );
+
+    renderIntake();
+    await screen.findByText(/No projects stored in this backend session yet/i);
+
+    fireEvent.change(screen.getByLabelText(/Client Written Request/i), {
+      target: { value: "Unsaved written draft" },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Call & Meeting Notes" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Meeting Notes/i }), {
+      target: { value: "Unsaved call notes draft" },
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "3. Extract Requirements" }));
+    fireEvent.click(screen.getByRole("tab", { name: "1. Capture Project & Sources" }));
+
+    expect(screen.getByRole("textbox", { name: /Meeting Notes/i })).toHaveValue(
+      "Unsaved call notes draft"
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Written Client Request" }));
+    expect(screen.getByLabelText(/Client Written Request/i)).toHaveValue("Unsaved written draft");
+  });
+
+  it("resets synced project and unsaved drafts cleanly when opening explicit ?new=1", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/api/health")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ status: "ok", service: "clarifyflow-backend", version: "0.1.0" }),
+          };
+        }
+        if (url.endsWith("/api/config/storage-mode")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ storage_mode: "memory", auth_required: false }),
+          };
+        }
+        if (url.endsWith("/api/projects")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ items: [], total: 0, storage_mode: "memory" }),
+          };
+        }
+        if (url.endsWith("/api/projects/proj_a")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              project_id: "proj_a",
+              title: "Saved Project A",
+              description: "",
+              category: "website_development",
+              created_at: "2026-12-06T00:00:00Z",
+              updated_at: "2026-12-06T00:00:00Z",
+              workflow_status: "new_project",
+              sources: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ error: { message: "Not found" } }) };
+      })
+    );
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <MemoryRouter initialEntries={["/projects/new?projectId=proj_a&tab=capture"]}>
+              <Link to="/projects/new?new=1">Force New Draft</Link>
+              <Routes>
+                <Route path="/projects/new" element={<NewProjectPage />} />
+              </Routes>
+            </MemoryRouter>
+          </ToastProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    await screen.findByText(/Active Backend Project: proj_a/i);
+    fireEvent.change(screen.getByLabelText(/Client Written Request/i), {
+      target: { value: "Dirty text inside proj_a" },
+    });
+
+    fireEvent.click(screen.getByRole("link", { name: "Force New Draft" }));
+    await screen.findByText(/Active: Unsaved Local Draft/i);
+    expect(screen.getByLabelText(/Client Written Request/i)).toHaveValue("");
   });
 });

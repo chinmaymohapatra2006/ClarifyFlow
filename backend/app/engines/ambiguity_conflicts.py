@@ -21,7 +21,7 @@ _REVISION_CUES_RE = re.compile(
     re.IGNORECASE,
 )
 _PHASE_1_RE = re.compile(
-    r"\b(phase\s*1|initial phase|basic website now|now|v1|first phase)\b", re.IGNORECASE
+    r"\b(phase\s*1|initial phase|basic website now|v1|first phase)\b", re.IGNORECASE
 )
 _PHASE_2_RE = re.compile(
     r"\b(phase\s*2|phase\s*two|later phase|future phase|v2|phase\s*two)\b", re.IGNORECASE
@@ -81,8 +81,48 @@ _MONTHS = frozenset(
 )
 
 
+_CONFLICT_STOPWORDS = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "for",
+        "of",
+        "in",
+        "on",
+        "to",
+        "with",
+        "be",
+        "is",
+        "are",
+        "was",
+        "were",
+        "will",
+        "should",
+        "must",
+        "can",
+        "could",
+        "may",
+        "might",
+        "that",
+        "this",
+        "it",
+        "from",
+        "by",
+        "as",
+        "at",
+    }
+)
+
+
 def _tokens(text: str) -> set[str]:
-    return set(_NON_ALNUM_RE.sub(" ", text.lower()).split())
+    return {
+        tok
+        for tok in _NON_ALNUM_RE.sub(" ", text.lower()).split()
+        if tok not in _CONFLICT_STOPWORDS
+    }
 
 
 def _extract_numbers(text: str) -> set[str]:

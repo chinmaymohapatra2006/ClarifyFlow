@@ -7,9 +7,9 @@ import httpx
 
 from app.db.base import (
     RepositoryConflictError,
-    RepositoryError,
     RepositoryNotFoundError,
     RepositoryUnavailableError,
+    raise_for_postgrest_error,
 )
 from app.schemas.api_projects import ProjectSummaryResponse
 from app.schemas.contracts import ProjectBrief, SourceRecord
@@ -91,14 +91,7 @@ class SupabaseProjectRepository:
 
     @staticmethod
     def _raise_for_postgrest_error(response: httpx.Response) -> None:
-        if response.status_code < 400:
-            return
-        if response.status_code == 409:
-            raise RepositoryConflictError("Conflicting database state or duplicate identifier.")
-        if response.status_code in {401, 403}:
-            raise RepositoryNotFoundError("Resource does not exist or is not accessible.")
-        logger.warning("PostgREST error status=%s", response.status_code)
-        raise RepositoryError("Database operation failed.")
+        raise_for_postgrest_error(response, resource="project")
 
     async def create_project(self, project: Project) -> Project:
         rpc_sources = [
@@ -291,6 +284,8 @@ class SupabaseProjectRepository:
                     headers={"Prefer": "return=representation"},
                 )
                 self._raise_for_postgrest_error(res)
+                if res.status_code == 204 or not res.content:
+                    return True
                 return len(res.json()) > 0
         except httpx.HTTPError as exc:
             logger.warning("Supabase delete_project network error: %s", type(exc).__name__)
@@ -424,6 +419,8 @@ class SupabaseProjectRepository:
                     headers={"Prefer": "return=representation"},
                 )
                 self._raise_for_postgrest_error(res)
+                if res.status_code == 204 or not res.content:
+                    return True
                 return len(res.json()) > 0
         except httpx.HTTPError as exc:
             logger.warning("Supabase delete_source network error: %s", type(exc).__name__)

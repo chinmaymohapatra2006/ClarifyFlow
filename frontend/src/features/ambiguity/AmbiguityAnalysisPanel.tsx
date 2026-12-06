@@ -43,7 +43,10 @@ interface AmbiguityAnalysisPanelProps {
   onNavigateToClarifications?: () => void;
 }
 
-const PRIORITY_LABELS: Record<PriorityLevel, { label: string; tone: "error" | "warning" | "neutral" }> = {
+const PRIORITY_LABELS: Record<
+  PriorityLevel,
+  { label: string; tone: "error" | "warning" | "neutral" }
+> = {
   blocking: { label: "Blocking", tone: "error" },
   important: { label: "Important", tone: "warning" },
   preference: { label: "Preference", tone: "neutral" },
@@ -203,9 +206,7 @@ function MissingDecisionCard({ issue }: { issue: MissingDecisionIssue }) {
         {issue.is_conditional && <Badge tone="warning">Conditional</Badge>}
         <Badge tone="neutral">{OWNER_LABELS[issue.suggested_decision_owner]}</Badge>
         <Badge tone="neutral">Approval: {formatApprovalState(issue.approval_state)}</Badge>
-        {issue.developer_can_recommend && (
-          <Badge tone="neutral">Developer option allowed</Badge>
-        )}
+        {issue.developer_can_recommend && <Badge tone="neutral">Developer option allowed</Badge>}
       </div>
 
       <h3 className="break-words text-base font-semibold text-[var(--cf-text-primary)]">
@@ -263,9 +264,7 @@ function ConflictCard({
           {conflict.conflicting_dimension && (
             <Badge tone="neutral">Dimension: {conflict.conflicting_dimension}</Badge>
           )}
-          {conflict.is_possible_revision && (
-            <Badge tone="warning">Possible scope revision</Badge>
-          )}
+          {conflict.is_possible_revision && <Badge tone="warning">Possible scope revision</Badge>}
         </div>
         <Button variant="outline" size="sm" onClick={onNavigateToSources}>
           Inspect Sources
@@ -312,16 +311,13 @@ export function AmbiguityAnalysisPanel({
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
-  const sourcesById = useMemo(
-    () => new Map(sources.map((src) => [src.source_id, src])),
-    [sources]
-  );
+  const sourcesById = useMemo(() => new Map(sources.map((src) => [src.source_id, src])), [sources]);
 
   const hasCurrentExtraction = Boolean(
     isBackendSynced &&
-      extractionResult &&
-      !isExtractionStale &&
-      extractionResult.candidates.length > 0
+    extractionResult &&
+    !isExtractionStale &&
+    extractionResult.candidates.length > 0
   );
 
   const canAnalyze = hasCurrentExtraction && !isProcessing;
@@ -375,12 +371,11 @@ export function AmbiguityAnalysisPanel({
               )}
               {analysisResult && (
                 <Badge tone="neutral">
-                  {analysisResult.provider} · {analysisResult.model} ({analysisResult.prompt_version})
+                  {analysisResult.provider} · {analysisResult.model} (
+                  {analysisResult.prompt_version})
                 </Badge>
               )}
-              {analysisResult?.reused_in_flight && (
-                <Badge tone="neutral">Reused active run</Badge>
-              )}
+              {analysisResult?.reused_in_flight && <Badge tone="neutral">Reused active run</Badge>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -490,9 +485,7 @@ export function AmbiguityAnalysisPanel({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <button
               type="button"
-              onClick={() =>
-                setViewFilter((prev) => (prev === "confirmed" ? "all" : "confirmed"))
-              }
+              onClick={() => setViewFilter((prev) => (prev === "confirmed" ? "all" : "confirmed"))}
               aria-pressed={viewFilter === "confirmed"}
               className={`rounded-[var(--cf-radius-md)] border p-3 text-left transition-colors cursor-pointer ${
                 viewFilter === "confirmed"
@@ -548,9 +541,7 @@ export function AmbiguityAnalysisPanel({
             </button>
             <button
               type="button"
-              onClick={() =>
-                setViewFilter((prev) => (prev === "conflicts" ? "all" : "conflicts"))
-              }
+              onClick={() => setViewFilter((prev) => (prev === "conflicts" ? "all" : "conflicts"))}
               aria-pressed={viewFilter === "conflicts"}
               className={`rounded-[var(--cf-radius-md)] border p-3 text-left transition-colors cursor-pointer ${
                 viewFilter === "conflicts"
@@ -585,10 +576,16 @@ export function AmbiguityAnalysisPanel({
                         analysisResult.summary.conflict_count
                       })`,
                     },
-                    { id: "confirmed", label: `Confirmed (${analysisResult.summary.confirmed_count})` },
+                    {
+                      id: "confirmed",
+                      label: `Confirmed (${analysisResult.summary.confirmed_count})`,
+                    },
                     { id: "unclear", label: `Unclear (${analysisResult.summary.unclear_count})` },
                     { id: "missing", label: `Missing (${analysisResult.summary.missing_count})` },
-                    { id: "conflicts", label: `Conflicts (${analysisResult.summary.conflict_count})` },
+                    {
+                      id: "conflicts",
+                      label: `Conflicts (${analysisResult.summary.conflict_count})`,
+                    },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -652,26 +649,25 @@ export function AmbiguityAnalysisPanel({
             </Card>
           )}
 
-          {(viewFilter === "all" || viewFilter === "conflicts") &&
-            filteredConflicts.length > 0 && (
-              <section aria-label="Conflicts section" className="space-y-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
-                    Source Contradictions &amp; Conflicts ({filteredConflicts.length})
-                  </h3>
-                  <p className="text-xs text-[var(--cf-text-muted)]">
-                    Statements across sources disagree; neither version is automatically chosen.
-                  </p>
-                </div>
-                {filteredConflicts.map((conf) => (
-                  <ConflictCard
-                    key={conf.conflict_id}
-                    conflict={conf}
-                    onNavigateToSources={onNavigateToSources}
-                  />
-                ))}
-              </section>
-            )}
+          {(viewFilter === "all" || viewFilter === "conflicts") && filteredConflicts.length > 0 && (
+            <section aria-label="Conflicts section" className="space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
+                  Source Contradictions &amp; Conflicts ({filteredConflicts.length})
+                </h3>
+                <p className="text-xs text-[var(--cf-text-muted)]">
+                  Statements across sources disagree; neither version is automatically chosen.
+                </p>
+              </div>
+              {filteredConflicts.map((conf) => (
+                <ConflictCard
+                  key={conf.conflict_id}
+                  conflict={conf}
+                  onNavigateToSources={onNavigateToSources}
+                />
+              ))}
+            </section>
+          )}
 
           {(viewFilter === "all" || viewFilter === "missing") && (
             <section aria-label="Missing decisions section" className="space-y-3">
@@ -698,17 +694,15 @@ export function AmbiguityAnalysisPanel({
             </section>
           )}
 
-          {(viewFilter === "all" ||
-            viewFilter === "confirmed" ||
-            viewFilter === "unclear") && (
+          {(viewFilter === "all" || viewFilter === "confirmed" || viewFilter === "unclear") && (
             <section aria-label="Requirement assessments section" className="space-y-3">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
                   Requirement Assessments ({filteredAssessments.length})
                 </h3>
                 <p className="text-xs text-[var(--cf-text-muted)]">
-                  Confirmed requirements are clear in the sources (not yet client-approved);
-                  Unclear requirements need sharper criteria or scope boundaries.
+                  Confirmed requirements are clear in the sources (not yet client-approved); Unclear
+                  requirements need sharper criteria or scope boundaries.
                 </p>
               </div>
               {filteredAssessments.length === 0 ? (
@@ -736,8 +730,8 @@ export function AmbiguityAnalysisPanel({
           <div className="flex items-start gap-2 rounded-[var(--cf-radius-md)] border border-[var(--cf-info-border)] bg-[var(--cf-info-bg)] p-3.5 text-xs text-[var(--cf-info-text)]">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
-              {analysisResult.storage_notice} Confirmed classifications reflect clarity in the
-              saved sources only—they do not constitute client approval. Clarification questions and
+              {analysisResult.storage_notice} Confirmed classifications reflect clarity in the saved
+              sources only—they do not constitute client approval. Clarification questions and
               Decision Ownership workflows belong to Engine 3.
             </p>
           </div>

@@ -93,8 +93,10 @@ const SAMPLE_RUN: ClarificationRunResult = {
       related_issue_ids: ["CONF-PAGES"],
       source_ids: ["SRC-1"],
       evidence_ids: [],
-      question_text: "An earlier message mentions five pages while follow-up says six. Which page count should we use?",
-      original_question_text: "An earlier message mentions five pages while follow-up says six. Which page count should we use?",
+      question_text:
+        "An earlier message mentions five pages while follow-up says six. Which page count should we use?",
+      original_question_text:
+        "An earlier message mentions five pages while follow-up says six. Which page count should we use?",
       reason: "Page count differs between sources.",
       priority: "blocking",
       priority_reason: "Blocks site structure planning.",
@@ -120,15 +122,22 @@ const SAMPLE_RUN: ClarificationRunResult = {
       related_issue_ids: ["ISS-PAY"],
       source_ids: ["SRC-1"],
       evidence_ids: [],
-      question_text: "Do you have a preferred payment gateway, or would you like the developer to recommend one?",
-      original_question_text: "Do you have a preferred payment gateway, or would you like the developer to recommend one?",
+      question_text:
+        "Do you have a preferred payment gateway, or would you like the developer to recommend one?",
+      original_question_text:
+        "Do you have a preferred payment gateway, or would you like the developer to recommend one?",
       reason: "Payment provider not selected.",
       priority: "important",
       priority_reason: "Needed before integration.",
       question_type: "missing_information",
       question_group: "integrations",
       answer_type: "multiple_choice",
-      decision_ownership_options: ["client_specifies", "developer_proposes", "decide_later", "not_required"],
+      decision_ownership_options: [
+        "client_specifies",
+        "developer_proposes",
+        "decide_later",
+        "not_required",
+      ],
       status: "deferred",
       review_status: "reviewed",
       ready_to_share: true,
@@ -176,7 +185,10 @@ const SAMPLE_RUN: ClarificationRunResult = {
 
 describe("ClarificationWorkspacePanel & Copy Workflow", () => {
   it("formats prioritized questions cleanly without internal database IDs", () => {
-    const formatted = formatQuestionsForClipboard("Clothing E-commerce Website", SAMPLE_RUN.questions);
+    const formatted = formatQuestionsForClipboard(
+      "Clothing E-commerce Website",
+      SAMPLE_RUN.questions
+    );
     expect(formatted).toContain("Project: Clothing E-commerce Website");
     expect(formatted).toContain("1. An earlier message mentions five pages");
     expect(formatted).toContain("2. Do you have a preferred payment gateway");
@@ -336,7 +348,9 @@ describe("ClarificationWorkspacePanel & Copy Workflow", () => {
       </ThemeProvider>
     );
 
-    expect(await screen.findByText(/Client Clarifications & Decision Ownership/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Client Clarifications & Decision Ownership/i)
+    ).toBeInTheDocument();
     expect(await screen.findByText("Clothing Store")).toBeInTheDocument();
   });
 
@@ -520,10 +534,14 @@ describe("ClarificationWorkspacePanel & Copy Workflow", () => {
     fireEvent.click(reconcileBtn);
     await waitFor(() => expect(onReconcileQuestion).toHaveBeenCalledWith("QUE-001"));
 
-    expect(screen.getByText(/Answer Interpretations & Remaining Uncertainties/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Answer Interpretations & Remaining Uncertainties/i)
+    ).toBeInTheDocument();
     expect(screen.getByText("Partially answered")).toBeInTheDocument();
     expect(screen.getByText("Conflicting answer")).toBeInTheDocument();
-    expect(screen.getByText(/Reconciliation Proposals \(Before \/ After Review\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Reconciliation Proposals \(Before \/ After Review\)/i)
+    ).toBeInTheDocument();
     expect(screen.getAllByText("Website should have five pages").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Website should include 6 pages (Six pages.)")).toBeInTheDocument();
     expect(screen.getAllByText(/Approval: Not approved/i).length).toBeGreaterThanOrEqual(2);
@@ -541,7 +559,9 @@ describe("ClarificationWorkspacePanel & Copy Workflow", () => {
       } satisfies ProposalReviewRequest)
     );
     expect(
-      await screen.findByText(/Applied to working draft\. Client approval still required separately\./i)
+      await screen.findByText(
+        /Applied to working draft\. Client approval still required separately\./i
+      )
     ).toBeInTheDocument();
   });
 
@@ -649,5 +669,66 @@ describe("ClarificationWorkspacePanel & Copy Workflow", () => {
 
     expect(await screen.findByText(/Conflict on revision 1/i)).toBeInTheDocument();
     expect(errInput.value).toBe("Draft hold note");
+  });
+
+  it("resets local clarification drafts when projectId changes and surfaces reconcile errors", () => {
+    const { rerender } = render(
+      <ClarificationWorkspacePanel
+        projectId="proj_alpha"
+        projectTitle="Alpha Project"
+        isBackendSynced={true}
+        sources={SAMPLE_SOURCES}
+        analysisResult={SAMPLE_ANALYSIS}
+        isAnalysisStale={false}
+        runResult={SAMPLE_RUN}
+        isGenerating={false}
+        savingQuestionIds={{}}
+        error={null}
+        reconcileError="Reconciliation service timed out."
+        isStale={false}
+        onGenerate={vi.fn()}
+        onUpdateQuestion={vi.fn()}
+        onSubmitResponse={vi.fn()}
+        onNavigateToSources={vi.fn()}
+        onNavigateToAmbiguity={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Answer reconciliation failed")).toBeInTheDocument();
+    expect(screen.getByText("Reconciliation service timed out.")).toBeInTheDocument();
+
+    const answerInput = screen.getAllByLabelText(
+      /Record answer or client note/i
+    )[0] as HTMLTextAreaElement;
+    fireEvent.change(answerInput, { target: { value: "Alpha specific note" } });
+    expect(answerInput.value).toBe("Alpha specific note");
+
+    rerender(
+      <ClarificationWorkspacePanel
+        projectId="proj_beta"
+        projectTitle="Beta Project"
+        isBackendSynced={true}
+        sources={SAMPLE_SOURCES}
+        analysisResult={SAMPLE_ANALYSIS}
+        isAnalysisStale={false}
+        runResult={{ ...SAMPLE_RUN, project_id: "proj_beta" }}
+        isGenerating={false}
+        savingQuestionIds={{}}
+        error={null}
+        reconcileError={null}
+        isStale={false}
+        onGenerate={vi.fn()}
+        onUpdateQuestion={vi.fn()}
+        onSubmitResponse={vi.fn()}
+        onNavigateToSources={vi.fn()}
+        onNavigateToAmbiguity={vi.fn()}
+      />
+    );
+
+    const nextAnswerInput = screen.getAllByLabelText(
+      /Record answer or client note/i
+    )[0] as HTMLTextAreaElement;
+    expect(nextAnswerInput.value).toBe("");
+    expect(screen.queryByText("Reconciliation service timed out.")).not.toBeInTheDocument();
   });
 });

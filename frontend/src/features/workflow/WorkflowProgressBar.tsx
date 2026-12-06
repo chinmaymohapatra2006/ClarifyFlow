@@ -61,9 +61,7 @@ function statusLabel(status: WorkflowStageStatus): string {
   }
 }
 
-function statusBadgeTone(
-  status: WorkflowStageStatus
-): "neutral" | "success" | "warning" | "error" {
+function statusBadgeTone(status: WorkflowStageStatus): "neutral" | "success" | "warning" | "error" {
   switch (status) {
     case "completed":
       return "success";
@@ -81,19 +79,45 @@ function statusBadgeTone(
 function StageStatusIcon({ status }: { status: WorkflowStageStatus }) {
   switch (status) {
     case "completed":
-      return <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--cf-success-text)]" aria-hidden="true" />;
+      return (
+        <CheckCircle2
+          className="h-3.5 w-3.5 shrink-0 text-[var(--cf-success-text)]"
+          aria-hidden="true"
+        />
+      );
     case "running":
-      return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--cf-primary)]" aria-hidden="true" />;
+      return (
+        <Loader2
+          className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--cf-primary)]"
+          aria-hidden="true"
+        />
+      );
     case "failed":
-      return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--cf-danger-text)]" aria-hidden="true" />;
+      return (
+        <AlertCircle
+          className="h-3.5 w-3.5 shrink-0 text-[var(--cf-danger-text)]"
+          aria-hidden="true"
+        />
+      );
     case "stale":
-      return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--cf-warning-text)]" aria-hidden="true" />;
+      return (
+        <AlertTriangle
+          className="h-3.5 w-3.5 shrink-0 text-[var(--cf-warning-text)]"
+          aria-hidden="true"
+        />
+      );
     case "ready":
-      return <PlayCircle className="h-3.5 w-3.5 shrink-0 text-[var(--cf-primary)]" aria-hidden="true" />;
+      return (
+        <PlayCircle className="h-3.5 w-3.5 shrink-0 text-[var(--cf-primary)]" aria-hidden="true" />
+      );
     case "blocked":
-      return <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--cf-text-muted)]" aria-hidden="true" />;
+      return (
+        <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--cf-text-muted)]" aria-hidden="true" />
+      );
     default:
-      return <Circle className="h-3.5 w-3.5 shrink-0 text-[var(--cf-text-muted)]" aria-hidden="true" />;
+      return (
+        <Circle className="h-3.5 w-3.5 shrink-0 text-[var(--cf-text-muted)]" aria-hidden="true" />
+      );
   }
 }
 
@@ -118,7 +142,8 @@ export function WorkflowProgressBar({
   const nextActions = workflow?.next_actions ?? [];
   const recommendedActions = nextActions.filter((a) => a.is_recommended);
   const otherActions = nextActions.filter((a) => !a.is_recommended);
-  const displayActions = recommendedActions.length > 0 ? recommendedActions : otherActions.slice(0, 2);
+  const displayActions =
+    recommendedActions.length > 0 ? recommendedActions : otherActions.slice(0, 2);
 
   return (
     <Card className="space-y-3" aria-labelledby="workflow-orchestrator-heading">
@@ -157,7 +182,10 @@ export function WorkflowProgressBar({
           disabled={isLoading || isRunningStep}
           onClick={onRetryWorkflowStatus}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} aria-hidden="true" />
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
           <span>Sync Workflow</span>
         </Button>
       </div>
@@ -216,8 +244,8 @@ export function WorkflowProgressBar({
                       isCurrent
                         ? "border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]/40"
                         : isFocusedTab
-                        ? "border-[var(--cf-text-secondary)] bg-[var(--cf-surface-muted)]/30"
-                        : "border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-muted)]/20"
+                          ? "border-[var(--cf-text-secondary)] bg-[var(--cf-surface-muted)]/30"
+                          : "border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-muted)]/20"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -230,7 +258,9 @@ export function WorkflowProgressBar({
                       {stage.label}
                     </div>
                     <div className="flex flex-wrap items-center gap-1">
-                      <Badge tone={statusBadgeTone(stage.status)}>{statusLabel(stage.status)}</Badge>
+                      <Badge tone={statusBadgeTone(stage.status)}>
+                        {statusLabel(stage.status)}
+                      </Badge>
                     </div>
                     {stage.status === "blocked" && stage.blocked_reasons[0] && (
                       <p className="line-clamp-2 text-[11px] text-[var(--cf-text-muted)]">

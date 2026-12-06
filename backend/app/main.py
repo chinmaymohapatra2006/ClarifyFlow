@@ -36,6 +36,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application.state.rate_limiter = SlidingWindowRateLimiter.from_settings(resolved_settings)
 
+    # Starlette executes add_middleware LIFO; add Security first so CORS stays outermost.
+    application.add_middleware(
+        SecurityHardeningMiddleware,
+        environment=resolved_settings.environment,
+        max_body_bytes=resolved_settings.max_request_body_bytes,
+    )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origins,
@@ -43,11 +49,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Accept", "X-Request-Id"],
         expose_headers=["X-Request-Id", "Retry-After"],
-    )
-    application.add_middleware(
-        SecurityHardeningMiddleware,
-        environment=resolved_settings.environment,
-        max_body_bytes=resolved_settings.max_request_body_bytes,
     )
 
     @application.exception_handler(RateLimitExceededError)

@@ -41,7 +41,10 @@ export function BriefQualityCard({ brief, onAction }: BriefQualityCardProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-[var(--cf-primary)]" aria-hidden="true" />
-          <h3 id="brief-quality-heading" className="text-sm font-semibold text-[var(--cf-text-primary)]">
+          <h3
+            id="brief-quality-heading"
+            className="text-sm font-semibold text-[var(--cf-text-primary)]"
+          >
             Quality &amp; Readiness Diagnostics
           </h3>
         </div>
@@ -50,8 +53,8 @@ export function BriefQualityCard({ brief, onAction }: BriefQualityCardProps) {
             <Badge tone="error">{summary.blocking_count} blocking</Badge>
           ) : (
             <Badge tone="success">
-              <CheckCircle2 className="mr-1 inline h-3 w-3" aria-hidden="true" />
-              0 blocking structural issues
+              <CheckCircle2 className="mr-1 inline h-3 w-3" aria-hidden="true" />0 blocking
+              structural issues
             </Badge>
           )}
           {summary.warning_count > 0 && (
@@ -124,8 +127,8 @@ export function BriefQualityCard({ brief, onAction }: BriefQualityCardProps) {
                   isBlocking
                     ? "border-[var(--cf-danger-border)] bg-[var(--cf-danger-bg)]/40 text-[var(--cf-danger-text)]"
                     : isWarning
-                    ? "border-[var(--cf-warning-border)] bg-[var(--cf-warning-bg)]/40 text-[var(--cf-warning-text)]"
-                    : "border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 text-[var(--cf-text-secondary)]"
+                      ? "border-[var(--cf-warning-border)] bg-[var(--cf-warning-bg)]/40 text-[var(--cf-warning-text)]"
+                      : "border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/30 text-[var(--cf-text-secondary)]"
                 }`}
               >
                 <div className="flex items-start gap-2">
@@ -137,7 +140,9 @@ export function BriefQualityCard({ brief, onAction }: BriefQualityCardProps) {
                     <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
                   <div>
-                    <span className="font-semibold uppercase tracking-wide">{issue.severity}: </span>
+                    <span className="font-semibold uppercase tracking-wide">
+                      {issue.severity}:{" "}
+                    </span>
                     <span>{issue.message}</span>
                   </div>
                 </div>

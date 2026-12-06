@@ -14,9 +14,6 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalized = id.replace(/\\/g, "/");
-          if (normalized.includes("node_modules/@supabase/")) {
-            return "supabase-vendor";
-          }
           if (
             normalized.includes("node_modules/react/") ||
             normalized.includes("node_modules/react-dom/") ||

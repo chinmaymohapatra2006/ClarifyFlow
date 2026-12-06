@@ -245,7 +245,10 @@ describe("ProjectBriefPanel & Engine 4 Frontend Integration", () => {
   });
 
   it("renders structured sections, evidence inspection, clipboard handling, edit mode, and preserves edits on failed save", async () => {
-    const writeText = vi.fn().mockRejectedValueOnce(new Error("Clipboard denied")).mockResolvedValue(undefined);
+    const writeText = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Clipboard denied"))
+      .mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
       configurable: true,
@@ -288,7 +291,9 @@ describe("ProjectBriefPanel & Engine 4 Frontend Integration", () => {
 
     expect(screen.getByText(/No client-approved deliverables yet/i)).toBeInTheDocument();
     expect(screen.getByText(/Client-Approved Deliverables \(0\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Preliminary Deliverables — Awaiting Approval \(1\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Preliminary Deliverables — Awaiting Approval \(1\)/i)
+    ).toBeInTheDocument();
     expect(screen.getByText("Provide product photos.")).toBeInTheDocument();
     expect(screen.getByText(/We do not need a loyalty program/i)).toBeInTheDocument();
     expect(screen.getByText(/Payment provider selection/i)).toBeInTheDocument();
@@ -303,7 +308,9 @@ describe("ProjectBriefPanel & Engine 4 Frontend Integration", () => {
     fireEvent.click(screen.getByRole("button", { name: /Copy Brief/i }));
     expect(await screen.findByText(/Clipboard denied/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Copy Brief/i }));
-    expect(await screen.findByText(/Project brief copied to clipboard cleanly\./i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Project brief copied to clipboard cleanly\./i)
+    ).toBeInTheDocument();
 
     // Expand/collapse toggle
     const collapseButtons = screen.getAllByRole("button", { name: /Collapse/i });
@@ -415,7 +422,9 @@ describe("ProjectBriefPanel & Engine 4 Frontend Integration", () => {
       </ThemeProvider>
     );
 
-    expect(await screen.findByText(/Evidence-Linked Project Briefs \(Engine 4\)/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Evidence-Linked Project Briefs \(Engine 4\)/i)
+    ).toBeInTheDocument();
     expect(await screen.findByText("Clothing E-commerce Website")).toBeInTheDocument();
   });
 
@@ -577,5 +586,121 @@ describe("ProjectBriefPanel & Engine 4 Frontend Integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Compare Versions$/i }));
     await waitFor(() => expect(onCompareVersions).toHaveBeenCalledWith(1, 2));
+  });
+
+  it("renders non-functional requirements, revision history, clears overview notes, and exports markdown", async () => {
+    const onSaveEdits = vi.fn().mockResolvedValue({
+      ...SAMPLE_BRIEF,
+      revision: 2,
+      section_notes: {},
+    });
+    const briefWithQualityAndRevisions: ProjectBrief = {
+      ...SAMPLE_BRIEF,
+      section_notes: { project_overview: "Temporary note" },
+      non_functional_requirements: [
+        {
+          requirement_id: "REQ-NFR-1",
+          title: "Fast page response",
+          description: "Catalog pages load under 500ms.",
+          category: "non_functional",
+          classification: "confirmed",
+          scope_type: "positive_requirement",
+          approval_state: "not_approved",
+          review_status: "pending_review",
+          client_confirmation: "client_stated",
+          decision_owner: "client_decides",
+          priority: "important",
+          evidence_ids: [],
+          source_ids: ["SRC-1"],
+          response_ids: [],
+          revision: 1,
+          provenance_note: "Written request",
+          has_conflict: false,
+          requires_human_review: true,
+        },
+      ],
+      revision_history: [
+        {
+          version: 1,
+          revision: 1,
+          event_type: "generated",
+          overview_snapshot: "Initial draft overview.",
+          edited_by: "system",
+          note: "Initial brief compilation",
+          created_at: "2026-12-06T00:00:00Z",
+        },
+      ],
+    };
+
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    });
+    const createObjectUrlSpy = vi.fn(() => "blob:clarifyflow-test");
+    const revokeObjectUrlSpy = vi.fn();
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    vi.stubGlobal("URL", {
+      createObjectURL: createObjectUrlSpy,
+      revokeObjectURL: revokeObjectUrlSpy,
+    });
+
+    wrap(
+      <ProjectBriefPanel
+        projectTitle="Clothing Store"
+        isBackendSynced={true}
+        analysisResult={SAMPLE_ANALYSIS}
+        isAnalysisStale={false}
+        briefList={{
+          project_id: "proj_1",
+          is_stale: false,
+          latest_brief: briefWithQualityAndRevisions,
+          items: [briefWithQualityAndRevisions],
+          storage_mode: "memory",
+          storage_notice: "Temporary session storage",
+        }}
+        activeBrief={briefWithQualityAndRevisions}
+        isLoading={false}
+        isGenerating={false}
+        isSaving={false}
+        error={null}
+        onGenerate={vi.fn()}
+        onSaveEdits={onSaveEdits}
+        onNavigateToSources={vi.fn()}
+        onNavigateToClarifications={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Non-Functional & Quality Requirements/i)).toBeInTheDocument();
+    expect(screen.getByText(/Fast page response:/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Expand$/i }));
+    expect(await screen.findByText(/Initial brief compilation/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Copy Markdown/i })[0]);
+    expect(await screen.findByText(/Clipboard API unavailable/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Download \.md/i })[0]);
+    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
+    expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:clarifyflow-test");
+    anchorClickSpy.mockRestore();
+
+    fireEvent.click(screen.getByRole("button", { name: /Edit Brief/i }));
+    const noteInput = screen.getByLabelText(/Overview Review Note/i);
+    expect((noteInput as HTMLInputElement).value).toBe("Temporary note");
+    fireEvent.change(noteInput, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+
+    await waitFor(() =>
+      expect(onSaveEdits).toHaveBeenCalledWith(
+        "brf_1",
+        expect.objectContaining({
+          section_notes: {},
+        })
+      )
+    );
+    vi.unstubAllGlobals();
   });
 });

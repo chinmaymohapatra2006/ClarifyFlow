@@ -125,12 +125,11 @@ export function prepareAnalysisPayload(draft: ProjectIntakeDraft): PreparedAnaly
     category: draft.metadata.category,
     created_at: draft.created_at,
     updated_at: draft.updated_at,
-    workflow_status:
-      draft.isBackendSynced
-        ? draft.workflowStatus
-        : sources.length > 0
-          ? "input_added"
-          : "new_project",
+    workflow_status: draft.isBackendSynced
+      ? draft.workflowStatus
+      : sources.length > 0
+        ? "input_added"
+        : "new_project",
     sources,
     requirements: [],
     evidence: [],

@@ -92,7 +92,12 @@ function SavedProjectsContent() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void loadProjects()} disabled={loading}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void loadProjects()}
+            disabled={loading}
+          >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Refresh</span>
           </Button>

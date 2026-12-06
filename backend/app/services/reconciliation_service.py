@@ -37,7 +37,14 @@ from app.providers.errors import (
 )
 from app.providers.manager import AIProviderManager
 from app.schemas.ambiguity import AmbiguityAnalysisResult
-from app.schemas.enums import ApprovalState, DecisionOwner, QuestionStatus, ReviewStatus
+from app.schemas.enums import (
+    ApprovalState,
+    ClientConfirmationState,
+    DecisionOwner,
+    QuestionStatus,
+    RequirementClassification,
+    ReviewStatus,
+)
 from app.schemas.reconciliation import (
     DraftRequirementRevision,
     ProposalReviewRequest,
@@ -388,6 +395,7 @@ class ReconciliationService:
                     clarification_run_id=clarification_run.clarification_run_id,
                     question=updated_q,
                     decision=updated_d,
+                    expected_updated_at=target_question.updated_at,
                 )
 
             if not owner_future.done():
@@ -395,7 +403,10 @@ class ReconciliationService:
             return saved_run
         except BaseException as exc:
             if not owner_future.done():
-                owner_future.set_exception(exc)
+                if isinstance(exc, asyncio.CancelledError):
+                    owner_future.cancel()
+                else:
+                    owner_future.set_exception(exc)
             raise
         finally:
             self._flights.clear_in_flight(owner_id, project_id, question_id, response_sig)
@@ -619,6 +630,20 @@ class ReconciliationService:
         if proposal.change_type == "propose_scope_exclusion":
             # Never auto-delete requirement; hold awaiting client confirmation
             next_approval = ApprovalState.AWAITING_APPROVAL
+        elif (
+            target_draft.classification == RequirementClassification.UNCLEAR
+            and proposal.client_confirmation == ClientConfirmationState.CLIENT_STATED
+            and proposal.change_type
+            in {
+                "clarify_requirement",
+                "update_description",
+                "resolve_missing_decision",
+                "narrow_ambiguity",
+                "scope_revision",
+            }
+        ):
+            # Promote unclear -> confirmed draft classification without fabricating approval.
+            next_classification = RequirementClassification.CONFIRMED
 
         new_draft_rev = target_draft.revision + 1
         updated_draft = WorkingDraftRequirement.model_validate(

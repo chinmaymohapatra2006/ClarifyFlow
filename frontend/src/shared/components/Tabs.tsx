@@ -4,6 +4,7 @@ export interface TabItem {
   id: string;
   label: string;
   disabled?: boolean;
+  keepMounted?: boolean;
   content: ReactNode;
 }
 
@@ -13,6 +14,7 @@ export interface TabsProps {
   defaultTabId?: string;
   onTabChange?: (tabId: string) => void;
   ariaLabel?: string;
+  keepMounted?: boolean;
 }
 
 export function Tabs({
@@ -21,6 +23,7 @@ export function Tabs({
   defaultTabId,
   onTabChange,
   ariaLabel = "Sections",
+  keepMounted = false,
 }: TabsProps) {
   const baseId = useId();
   const [internalTabId, setInternalTabId] = useState<string>(
@@ -99,17 +102,25 @@ export function Tabs({
         })}
       </div>
 
-      {activeItem && (
-        <div
-          id={`${baseId}-panel-${activeItem.id}`}
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-${activeItem.id}`}
-          tabIndex={0}
-          className="rounded-[var(--cf-radius-md)]"
-        >
-          {activeItem.content}
-        </div>
-      )}
+      {items
+        .filter((item) => item.id === activeItem?.id || Boolean(item.keepMounted ?? keepMounted))
+        .map((item) => {
+          const isSelected = item.id === activeItem?.id;
+          return (
+            <div
+              key={item.id}
+              id={`${baseId}-panel-${item.id}`}
+              role="tabpanel"
+              aria-labelledby={`${baseId}-tab-${item.id}`}
+              tabIndex={isSelected ? 0 : -1}
+              hidden={!isSelected}
+              aria-hidden={!isSelected || undefined}
+              className="rounded-[var(--cf-radius-md)]"
+            >
+              {item.content}
+            </div>
+          );
+        })}
     </div>
   );
 }

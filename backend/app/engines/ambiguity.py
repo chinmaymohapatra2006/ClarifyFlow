@@ -133,8 +133,8 @@ def _format_handoff_context(
         ("engine1_context", json.dumps(meta_payload, ensure_ascii=False)),
     ]
 
-    for cand in handoff.candidates:
-        cand_payload = {
+    cand_payloads = [
+        {
             "requirement_id": cand.candidate_id,
             "title": sanitize_source_text(cand.title),
             "description": sanitize_source_text(cand.description),
@@ -155,7 +155,19 @@ def _format_handoff_context(
                 for ev in cand.evidence
             ],
         }
-        messages.append((cand.candidate_id, json.dumps(cand_payload, ensure_ascii=False)))
+        for cand in handoff.candidates
+    ]
+
+    if len(cand_payloads) <= 10:
+        for item in cand_payloads:
+            messages.append((str(item["requirement_id"]), json.dumps(item, ensure_ascii=False)))
+    else:
+        batch_size = max(2, (len(cand_payloads) + 9) // 10)
+        for batch_idx, start in enumerate(range(0, len(cand_payloads), batch_size), start=1):
+            chunk = cand_payloads[start : start + batch_size]
+            messages.append(
+                (f"candidates_batch_{batch_idx}", json.dumps({"items": chunk}, ensure_ascii=False))
+            )
 
     return messages
 

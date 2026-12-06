@@ -28,31 +28,18 @@ export type SourceType =
   | "client_answer";
 
 export type EvidenceOrigin =
-  | "client_direct"
-  | "freelancer_meeting_notes"
-  | "ai_inferred"
-  | "ai_proposed"
-  | "document_extract";
+  "client_direct" | "freelancer_meeting_notes" | "ai_inferred" | "ai_proposed" | "document_extract";
 
 export type ClientConfirmationState =
-  | "unverified"
-  | "client_stated"
-  | "client_approved"
-  | "disputed";
+  "unverified" | "client_stated" | "client_approved" | "disputed";
 
 export type RequirementClassification = "confirmed" | "unclear" | "missing";
 
 export type ScopeType =
-  | "positive_requirement"
-  | "explicit_exclusion"
-  | "tentative_idea"
-  | "developer_proposal";
+  "positive_requirement" | "explicit_exclusion" | "tentative_idea" | "developer_proposal";
 
 export type DecisionOwner =
-  | "client_decides"
-  | "developer_proposes"
-  | "decision_deferred"
-  | "unassigned";
+  "client_decides" | "developer_proposes" | "decision_deferred" | "unassigned";
 
 export type ApprovalState = "not_approved" | "awaiting_approval" | "approved" | "rejected";
 
@@ -170,12 +157,7 @@ export interface ClarificationQuestion {
 }
 
 export type AnswerCompleteness =
-  | "complete"
-  | "partial"
-  | "ambiguous"
-  | "conflicting"
-  | "deferred"
-  | "unrelated";
+  "complete" | "partial" | "ambiguous" | "conflicting" | "deferred" | "unrelated";
 
 export type ProposalChangeType =
   | "clarify_requirement"
@@ -190,10 +172,7 @@ export type ProposalChangeType =
 export type ProposalReviewAction = "accept_for_draft" | "reject" | "defer_review";
 
 export type ProposalReviewState =
-  | "pending_review"
-  | "accepted_for_draft"
-  | "rejected"
-  | "deferred_review";
+  "pending_review" | "accepted_for_draft" | "rejected" | "deferred_review";
 
 export interface InterpretedFact {
   field: string;
@@ -360,10 +339,7 @@ export type QuestionGroup =
   | "other";
 
 export type DecisionDispositionOption =
-  | "client_specifies"
-  | "developer_proposes"
-  | "decide_later"
-  | "not_required";
+  "client_specifies" | "developer_proposes" | "decide_later" | "not_required";
 
 export type DecisionStatus =
   | "unresolved"
@@ -1170,27 +1146,13 @@ export type WorkflowStageId =
   | "brief_review";
 
 export type ExecutableWorkflowStageId =
-  | "extraction"
-  | "analysis"
-  | "clarification_generation"
-  | "brief_generation";
+  "extraction" | "analysis" | "clarification_generation" | "brief_generation";
 
 export type WorkflowStageStatus =
-  | "not_started"
-  | "ready"
-  | "running"
-  | "completed"
-  | "failed"
-  | "stale"
-  | "blocked";
+  "not_started" | "ready" | "running" | "completed" | "failed" | "stale" | "blocked";
 
 export type WorkspaceTabId =
-  | "capture"
-  | "review"
-  | "extract"
-  | "ambiguity"
-  | "clarifications"
-  | "brief";
+  "capture" | "review" | "extract" | "ambiguity" | "clarifications" | "brief";
 
 export interface WorkflowNextAction {
   action_id: string;

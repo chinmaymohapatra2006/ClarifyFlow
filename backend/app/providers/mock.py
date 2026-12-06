@@ -16,6 +16,7 @@ from app.providers.errors import (
     UnexpectedProviderFailure,
     UnsupportedModelCapability,
 )
+from app.providers.mock_demo_fixtures import synthesize_demo_fixture
 from app.providers.structured_output import parse_and_validate_json
 
 T = TypeVar("T", bound=BaseModel)
@@ -48,12 +49,14 @@ class MockProvider:
         fixtures: dict[str, str | dict[str, Any]] | None = None,
         scenario_sequence: list[MockScenario] | None = None,
         on_call: Callable[[AIRequest], None] | None = None,
+        use_demo_fallback: bool = False,
     ) -> None:
         self.model_id = model_id
         self._scenario = scenario
         self._fixtures = fixtures or {}
         self._scenario_sequence = list(scenario_sequence) if scenario_sequence else None
         self._on_call = on_call
+        self._use_demo_fallback = use_demo_fallback
         self.call_history: list[AIRequest] = []
 
     def supports_schema(self, response_model: type[BaseModel]) -> bool:
@@ -111,11 +114,13 @@ class MockProvider:
                     "stated_platform": "Android",
                     "evidence_phrase": "mobile application for Android",
                 }
-            else:
-                raise UnexpectedProviderFailure(
-                    f"No deterministic mock fixture registered for task '{request.task_name}'.",
-                    provider="mock",
-                )
+            elif self._use_demo_fallback:
+                fixture = synthesize_demo_fixture(request)
+        if fixture is None:
+            raise UnexpectedProviderFailure(
+                f"No deterministic mock fixture registered for task '{request.task_name}'.",
+                provider="mock",
+            )
 
         if isinstance(fixture, dict):
             validated = response_model.model_validate(fixture)

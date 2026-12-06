@@ -1,26 +1,30 @@
 """Repository protocols isolating storage (in-memory or Supabase PostgreSQL) from services."""
 
+import logging
 from typing import Protocol, runtime_checkable
 
+import httpx
+
+from app.core.exceptions import (
+    RepositoryConflictError,
+    RepositoryError,
+    RepositoryNotFoundError,
+    RepositoryUnavailableError,
+)
 from app.schemas.api_projects import ProjectSummaryResponse
 from app.schemas.contracts import ProjectBrief, SourceRecord
 from app.schemas.project import Project
 
+__all__ = [
+    "ProjectRepository",
+    "RepositoryConflictError",
+    "RepositoryError",
+    "RepositoryNotFoundError",
+    "RepositoryUnavailableError",
+    "raise_for_postgrest_error",
+]
 
-class RepositoryError(Exception):
-    """Base storage error insulated from backend-specific driver exceptions."""
-
-
-class RepositoryNotFoundError(RepositoryError):
-    """Raised when a requested project or source does not exist or is inaccessible."""
-
-
-class RepositoryConflictError(RepositoryError):
-    """Raised on conflicting state or optimistic concurrency revision mismatch."""
-
-
-class RepositoryUnavailableError(RepositoryError):
-    """Raised when the backing database service cannot be reached or times out."""
+logger = logging.getLogger(__name__)
 
 
 @runtime_checkable
@@ -97,3 +101,30 @@ class ProjectRepository(Protocol):
     async def get_brief(self, project_id: str) -> ProjectBrief | None:
         """Retrieve the latest project brief if one exists."""
         ...
+
+
+def raise_for_postgrest_error(response: httpx.Response, *, resource: str = "resource") -> None:
+    """Translate Supabase PostgREST / PostgreSQL RPC errors into domain repository errors."""
+    if response.status_code < 400:
+        return
+
+    pg_code = ""
+    try:
+        payload = response.json() if response.content else {}
+        if isinstance(payload, dict):
+            pg_code = str(payload.get("code") or "")
+    except ValueError:
+        pg_code = ""
+
+    if response.status_code == 409 or pg_code in {"40001", "23505"}:
+        raise RepositoryConflictError(f"Conflicting database state for {resource}.")
+    if response.status_code in {401, 403, 404} or pg_code == "P0002":
+        raise RepositoryNotFoundError(f"{resource.capitalize()} does not exist or is inaccessible.")
+
+    logger.warning(
+        "PostgREST error resource=%s status=%s code=%s",
+        resource,
+        response.status_code,
+        pg_code or "none",
+    )
+    raise RepositoryError(f"Database operation failed for {resource}.")

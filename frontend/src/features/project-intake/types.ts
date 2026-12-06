@@ -9,9 +9,7 @@ import type {
 
 export type WrittenChannelOption = "client_message" | "email" | "other_written";
 export type MeetingTypeOption =
-  | "phone_call_notes"
-  | "virtual_meeting_notes"
-  | "in_person_meeting_notes";
+  "phone_call_notes" | "virtual_meeting_notes" | "in_person_meeting_notes";
 
 export interface ProjectMetadataDraft {
   title: string;

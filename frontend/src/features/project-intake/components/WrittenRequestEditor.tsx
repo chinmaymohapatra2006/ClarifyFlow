@@ -9,6 +9,7 @@ import { INTAKE_LIMITS, validateWrittenSource, type FieldErrors } from "../valid
 interface WrittenRequestEditorProps {
   editingSource: IntakeSourceRecord | null;
   isBusy?: boolean;
+  resetKey?: string | number;
   onAdd: (input: WrittenSourceInput) => Promise<boolean> | boolean;
   onUpdate: (sourceId: string, input: WrittenSourceInput) => Promise<boolean> | boolean;
   onCancelEdit: () => void;
@@ -23,6 +24,7 @@ const CHANNEL_OPTIONS: Array<{ value: WrittenChannelOption; label: string }> = [
 export function WrittenRequestEditor({
   editingSource,
   isBusy = false,
+  resetKey,
   onAdd,
   onUpdate,
   onCancelEdit,
@@ -36,6 +38,17 @@ export function WrittenRequestEditor({
 
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
+  const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+
+  useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      setChannel("client_message");
+      setTitle("");
+      setContent("");
+      setErrors({});
+    }
+  }, [resetKey]);
 
   useEffect(() => {
     if (isEditing && editingSource) {
@@ -82,7 +95,11 @@ export function WrittenRequestEditor({
 
   return (
     <Card
-      title={isEditing ? `Edit Written Request (${editingSource.source_id})` : "Add Written Client Request"}
+      title={
+        isEditing
+          ? `Edit Written Request (${editingSource.source_id})`
+          : "Add Written Client Request"
+      }
       subtitle="Paste messages, emails, or written descriptions verbatim. Line breaks, tentative phrases, and wording are preserved exactly."
     >
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
@@ -158,7 +175,8 @@ export function WrittenRequestEditor({
           <p className="inline-flex items-center gap-1.5 text-xs text-[var(--cf-text-muted)]">
             <FileText className="h-3.5 w-3.5" aria-hidden="true" />
             <span>
-              Maximum {INTAKE_LIMITS.MAX_SOURCE_CONTENT_LENGTH.toLocaleString()} characters per source.
+              Maximum {INTAKE_LIMITS.MAX_SOURCE_CONTENT_LENGTH.toLocaleString()} characters per
+              source.
             </span>
           </p>
 

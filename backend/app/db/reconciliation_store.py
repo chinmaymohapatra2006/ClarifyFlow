@@ -16,9 +16,9 @@ from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
 from app.db.base import (
     RepositoryConflictError,
-    RepositoryError,
     RepositoryNotFoundError,
     RepositoryUnavailableError,
+    raise_for_postgrest_error,
 )
 from app.schemas.reconciliation import (
     DraftRequirementRevision,
@@ -315,14 +315,7 @@ class SupabaseReconciliationStore:
 
     @staticmethod
     def _raise_for_postgrest_error(response: httpx.Response) -> None:
-        if response.status_code < 400:
-            return
-        if response.status_code == 409:
-            raise RepositoryConflictError("Conflicting database revision for reconciliation.")
-        if response.status_code in {401, 403}:
-            raise RepositoryNotFoundError("Reconciliation resource does not exist or inaccessible.")
-        logger.warning("Supabase reconciliation store error status=%s", response.status_code)
-        raise RepositoryError("Database operation failed.")
+        raise_for_postgrest_error(response, resource="reconciliation")
 
     @staticmethod
     def _row_to_proposal(row: dict[str, Any]) -> ReconciliationProposal:
@@ -689,95 +682,69 @@ class SupabaseReconciliationStore:
         revision_entry: DraftRequirementRevision | None = None,
     ) -> ReconciliationProposal:
         now_iso = datetime.now(UTC).isoformat()
+        proposal_patch = {
+            "review_status": proposal.review_status,
+            "reviewed_by": proposal.reviewed_by,
+            "review_note": proposal.review_note,
+            "reviewed_at": proposal.reviewed_at.isoformat() if proposal.reviewed_at else None,
+            "applied_to_draft": proposal.applied_to_draft,
+            "applied_at": proposal.applied_at.isoformat() if proposal.applied_at else None,
+            "approval_state": str(proposal.approval_state),
+            "revision": proposal.revision,
+            "updated_at": now_iso,
+        }
+        updated_draft_payload = (
+            {
+                "requirement_id": updated_draft.requirement_id,
+                "draft_description": updated_draft.draft_description,
+                "classification": str(updated_draft.classification),
+                "scope_type": str(updated_draft.scope_type),
+                "decision_owner": str(updated_draft.decision_owner),
+                "review_status": str(updated_draft.review_status),
+                "approval_state": str(updated_draft.approval_state),
+                "revision": updated_draft.revision,
+                "applied_proposal_ids": updated_draft.applied_proposal_ids,
+                "updated_at": updated_draft.updated_at.isoformat(),
+            }
+            if updated_draft is not None
+            else None
+        )
+        revision_payload = (
+            {
+                "id": revision_entry.revision_id,
+                "requirement_id": revision_entry.requirement_id,
+                "proposal_id": revision_entry.proposal_id,
+                "response_id": revision_entry.response_id,
+                "revision": revision_entry.revision,
+                "previous_description": revision_entry.previous_description,
+                "updated_description": revision_entry.updated_description,
+                "previous_classification": str(revision_entry.previous_classification),
+                "updated_classification": str(revision_entry.updated_classification),
+                "previous_scope_type": str(revision_entry.previous_scope_type),
+                "updated_scope_type": str(revision_entry.updated_scope_type),
+                "approval_state": str(revision_entry.approval_state),
+                "applied_by": revision_entry.applied_by,
+                "applied_at": revision_entry.applied_at.isoformat(),
+            }
+            if revision_entry is not None
+            else None
+        )
         try:
             async with self._client() as client:
-                if updated_draft is not None:
-                    d_params: dict[str, str] = {
-                        "project_id": f"eq.{project_id}",
-                        "requirement_id": f"eq.{updated_draft.requirement_id}",
-                    }
-                    if expected_draft_revision is not None:
-                        d_params["revision"] = f"eq.{expected_draft_revision}"
-                    d_res = await client.patch(
-                        "/working_draft_requirements",
-                        params=d_params,
-                        headers={"Prefer": "return=representation"},
-                        json={
-                            "draft_description": updated_draft.draft_description,
-                            "classification": str(updated_draft.classification),
-                            "scope_type": str(updated_draft.scope_type),
-                            "decision_owner": str(updated_draft.decision_owner),
-                            "review_status": str(updated_draft.review_status),
-                            "approval_state": str(updated_draft.approval_state),
-                            "revision": updated_draft.revision,
-                            "applied_proposal_ids": updated_draft.applied_proposal_ids,
-                            "updated_at": updated_draft.updated_at.isoformat(),
-                        },
-                    )
-                    self._raise_for_postgrest_error(d_res)
-                    if not d_res.json():
-                        raise RepositoryConflictError(
-                            "Requirement draft changed concurrently. Refresh and retry."
-                        )
-
-                    if revision_entry is not None:
-                        rev_res = await client.post(
-                            "/draft_requirement_revisions",
-                            headers={"Prefer": "return=minimal"},
-                            json={
-                                "id": revision_entry.revision_id,
-                                "project_id": project_id,
-                                "requirement_id": revision_entry.requirement_id,
-                                "proposal_id": revision_entry.proposal_id,
-                                "response_id": revision_entry.response_id,
-                                "revision": revision_entry.revision,
-                                "previous_description": revision_entry.previous_description,
-                                "updated_description": revision_entry.updated_description,
-                                "previous_classification": str(
-                                    revision_entry.previous_classification
-                                ),
-                                "updated_classification": str(
-                                    revision_entry.updated_classification
-                                ),
-                                "previous_scope_type": str(revision_entry.previous_scope_type),
-                                "updated_scope_type": str(revision_entry.updated_scope_type),
-                                "approval_state": str(revision_entry.approval_state),
-                                "applied_by": revision_entry.applied_by,
-                                "applied_at": revision_entry.applied_at.isoformat(),
-                            },
-                        )
-                        self._raise_for_postgrest_error(rev_res)
-
-                p_res = await client.patch(
-                    "/reconciliation_proposals",
-                    params={
-                        "project_id": f"eq.{project_id}",
-                        "id": f"eq.{proposal.proposal_id}",
-                        "revision": f"eq.{expected_revision}",
-                    },
-                    headers={"Prefer": "return=representation"},
+                rpc_res = await client.post(
+                    "/rpc/review_proposal_atomic",
                     json={
-                        "review_status": proposal.review_status,
-                        "reviewed_by": proposal.reviewed_by,
-                        "review_note": proposal.review_note,
-                        "reviewed_at": (
-                            proposal.reviewed_at.isoformat() if proposal.reviewed_at else None
-                        ),
-                        "applied_to_draft": proposal.applied_to_draft,
-                        "applied_at": (
-                            proposal.applied_at.isoformat() if proposal.applied_at else None
-                        ),
-                        "revision": proposal.revision,
-                        "updated_at": now_iso,
+                        "p_project_id": project_id,
+                        "p_proposal_id": proposal.proposal_id,
+                        "p_expected_revision": expected_revision,
+                        "p_proposal_patch": proposal_patch,
+                        "p_updated_draft": updated_draft_payload,
+                        "p_expected_draft_revision": expected_draft_revision,
+                        "p_revision_entry": revision_payload,
                     },
                 )
-                self._raise_for_postgrest_error(p_res)
-                rows = p_res.json()
-                if not rows:
-                    raise RepositoryConflictError(
-                        "Reconciliation proposal changed concurrently. Refresh and retry."
-                    )
-                return self._row_to_proposal(rows[0])
+                self._raise_for_postgrest_error(rpc_res)
+                return self._row_to_proposal(rpc_res.json())
         except httpx.HTTPError as exc:
             logger.warning("Supabase update proposal error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc

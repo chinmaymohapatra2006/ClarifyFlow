@@ -62,9 +62,7 @@ export function useProjectBrief(options: {
   }, [projectId, isBackendSynced, sourcesSignature, refreshBriefs]);
 
   const activeBrief: ProjectBrief | null =
-    briefList?.items.find((b) => b.brief_id === selectedBriefId) ??
-    briefList?.latest_brief ??
-    null;
+    briefList?.items.find((b) => b.brief_id === selectedBriefId) ?? briefList?.latest_brief ?? null;
 
   const generate = useCallback(
     async (opts?: BriefGenerateRequest): Promise<ProjectBrief | null> => {
@@ -120,8 +118,8 @@ export function useProjectBrief(options: {
           err instanceof ApiClientError
             ? err.message
             : err instanceof Error
-            ? err.message
-            : "Failed to save brief changes.";
+              ? err.message
+              : "Failed to save brief changes.";
         throw new Error(msg);
       } finally {
         setIsSaving(false);

@@ -29,9 +29,7 @@ export function useBackendHealth() {
         return;
       }
       const message =
-        error instanceof ApiClientError
-          ? error.message
-          : "Unable to verify backend connectivity.";
+        error instanceof ApiClientError ? error.message : "Unable to verify backend connectivity.";
       setState({ status: "error", message });
     }
   }, []);

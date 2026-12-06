@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from copy import deepcopy
+from datetime import datetime
 from functools import lru_cache
 from typing import Annotated, Any, Protocol, runtime_checkable
 
@@ -15,9 +16,9 @@ from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
 from app.db.base import (
     RepositoryConflictError,
-    RepositoryError,
     RepositoryNotFoundError,
     RepositoryUnavailableError,
+    raise_for_postgrest_error,
 )
 from app.schemas.clarification import ClarificationQuestion, ClarificationRunResult
 from app.schemas.decision import ClarificationResponse, DecisionRecord
@@ -47,6 +48,7 @@ class ClarificationStore(Protocol):
         clarification_run_id: str,
         question: ClarificationQuestion,
         decision: DecisionRecord,
+        expected_updated_at: datetime | None = None,
     ) -> None:
         ...
 
@@ -59,6 +61,7 @@ class ClarificationStore(Protocol):
         response: ClarificationResponse,
         question: ClarificationQuestion,
         decision: DecisionRecord,
+        expected_updated_at: datetime | None = None,
     ) -> None:
         ...
 
@@ -147,12 +150,28 @@ class InMemoryClarificationStore:
         clarification_run_id: str,
         question: ClarificationQuestion,
         decision: DecisionRecord,
+        expected_updated_at: datetime | None = None,
     ) -> None:
         async with self._lock:
             history = self._runs.get((owner_id, project_id), [])
             for idx, run in enumerate(history):
                 if run.clarification_run_id != clarification_run_id:
                     continue
+                current_q = next(
+                    (q for q in run.questions if q.question_id == question.question_id),
+                    None,
+                )
+                if current_q is None:
+                    raise RepositoryNotFoundError(
+                        f"Question '{question.question_id}' not found."
+                    )
+                if (
+                    expected_updated_at is not None
+                    and current_q.updated_at != expected_updated_at
+                ):
+                    raise RepositoryConflictError(
+                        f"Question '{question.question_id}' was modified concurrently."
+                    )
                 new_questions = [
                     deepcopy(question) if q.question_id == question.question_id else q
                     for q in run.questions
@@ -187,12 +206,28 @@ class InMemoryClarificationStore:
         response: ClarificationResponse,
         question: ClarificationQuestion,
         decision: DecisionRecord,
+        expected_updated_at: datetime | None = None,
     ) -> None:
         async with self._lock:
             history = self._runs.get((owner_id, project_id), [])
             for idx, run in enumerate(history):
                 if run.clarification_run_id != clarification_run_id:
                     continue
+                current_q = next(
+                    (q for q in run.questions if q.question_id == question.question_id),
+                    None,
+                )
+                if current_q is None:
+                    raise RepositoryNotFoundError(
+                        f"Question '{question.question_id}' not found."
+                    )
+                if (
+                    expected_updated_at is not None
+                    and current_q.updated_at != expected_updated_at
+                ):
+                    raise RepositoryConflictError(
+                        f"Question '{question.question_id}' was modified concurrently."
+                    )
                 new_questions = [
                     deepcopy(question) if q.question_id == question.question_id else q
                     for q in run.questions
@@ -255,16 +290,7 @@ class SupabaseClarificationStore:
 
     @staticmethod
     def _raise_for_postgrest_error(response: httpx.Response) -> None:
-        if response.status_code < 400:
-            return
-        if response.status_code == 409:
-            raise RepositoryConflictError("Conflicting database state for clarification data.")
-        if response.status_code in {401, 403}:
-            raise RepositoryNotFoundError(
-                "Clarification resource does not exist or is inaccessible."
-            )
-        logger.warning("Supabase clarification store error status=%s", response.status_code)
-        raise RepositoryError("Database operation failed.")
+        raise_for_postgrest_error(response, resource="clarification")
 
     @staticmethod
     def _row_to_question(row: dict[str, Any]) -> ClarificationQuestion:
@@ -297,6 +323,9 @@ class SupabaseClarificationStore:
             client_confirmation=row.get("client_confirmation", "unverified"),
             latest_response_summary=row.get("latest_response_summary"),
             response_count=int(row.get("response_count", 0)),
+            answer_completeness=row.get("answer_completeness"),
+            follow_up_suggestions=list(row.get("follow_up_suggestions") or []),
+            linked_reconciliation_id=row.get("linked_reconciliation_id"),
             created_at=row.get("created_at"),
             updated_at=row.get("updated_at"),
         )
@@ -405,6 +434,9 @@ class SupabaseClarificationStore:
                 "client_confirmation": str(q.client_confirmation),
                 "latest_response_summary": q.latest_response_summary,
                 "response_count": q.response_count,
+                "answer_completeness": q.answer_completeness,
+                "follow_up_suggestions": q.follow_up_suggestions,
+                "linked_reconciliation_id": q.linked_reconciliation_id,
                 "created_at": (q.created_at or run.created_at).isoformat(),
                 "updated_at": (q.updated_at or run.updated_at).isoformat(),
             }
@@ -566,15 +598,11 @@ class SupabaseClarificationStore:
             logger.warning("Supabase get clarification run network error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
 
-    async def update_question_and_decision(
-        self,
-        *,
-        owner_id: str,
-        project_id: str,
-        clarification_run_id: str,
+    @staticmethod
+    def _build_question_and_decision_patches(
         question: ClarificationQuestion,
         decision: DecisionRecord,
-    ) -> None:
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
         q_patch = {
             "question_text": question.question_text,
             "original_question_text": question.original_question_text,
@@ -593,6 +621,9 @@ class SupabaseClarificationStore:
             "client_confirmation": str(question.client_confirmation),
             "latest_response_summary": question.latest_response_summary,
             "response_count": question.response_count,
+            "answer_completeness": question.answer_completeness,
+            "follow_up_suggestions": question.follow_up_suggestions,
+            "linked_reconciliation_id": question.linked_reconciliation_id,
             "updated_at": (question.updated_at.isoformat() if question.updated_at else None),
         }
         d_patch = {
@@ -611,35 +642,36 @@ class SupabaseClarificationStore:
             "approval_state": str(decision.approval_state),
             "updated_at": (decision.updated_at.isoformat() if decision.updated_at else None),
         }
+        return q_patch, d_patch
+
+    async def update_question_and_decision(
+        self,
+        *,
+        owner_id: str,
+        project_id: str,
+        clarification_run_id: str,
+        question: ClarificationQuestion,
+        decision: DecisionRecord,
+        expected_updated_at: datetime | None = None,
+    ) -> None:
+        q_patch, d_patch = self._build_question_and_decision_patches(question, decision)
         try:
             async with self._client() as client:
-                q_res = await client.patch(
-                    "/clarification_questions",
-                    params={
-                        "clarification_run_id": f"eq.{clarification_run_id}",
-                        "project_id": f"eq.{project_id}",
-                        "id": f"eq.{question.question_id}",
+                rpc_res = await client.post(
+                    "/rpc/update_question_and_decision_atomic",
+                    json={
+                        "p_project_id": project_id,
+                        "p_clarification_run_id": clarification_run_id,
+                        "p_question_id": question.question_id,
+                        "p_question_patch": q_patch,
+                        "p_decision_id": decision.decision_id,
+                        "p_decision_patch": d_patch,
+                        "p_expected_updated_at": (
+                            expected_updated_at.isoformat() if expected_updated_at else None
+                        ),
                     },
-                    headers={"Prefer": "return=representation"},
-                    json=q_patch,
                 )
-                self._raise_for_postgrest_error(q_res)
-                if not q_res.json():
-                    raise RepositoryNotFoundError(
-                        f"Question '{question.question_id}' not found."
-                    )
-
-                d_res = await client.patch(
-                    "/decision_records",
-                    params={
-                        "clarification_run_id": f"eq.{clarification_run_id}",
-                        "project_id": f"eq.{project_id}",
-                        "id": f"eq.{decision.decision_id}",
-                    },
-                    headers={"Prefer": "return=minimal"},
-                    json=d_patch,
-                )
-                self._raise_for_postgrest_error(d_res)
+                self._raise_for_postgrest_error(rpc_res)
         except httpx.HTTPError as exc:
             logger.warning("Supabase update question network error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
@@ -653,6 +685,7 @@ class SupabaseClarificationStore:
         response: ClarificationResponse,
         question: ClarificationQuestion,
         decision: DecisionRecord,
+        expected_updated_at: datetime | None = None,
     ) -> None:
         resp_row = {
             "id": response.response_id,
@@ -678,25 +711,28 @@ class SupabaseClarificationStore:
             "conflict_summary": response.conflict_summary,
             "responded_at": response.responded_at.isoformat(),
         }
+        q_patch, d_patch = self._build_question_and_decision_patches(question, decision)
         try:
             async with self._client() as client:
-                r_res = await client.post(
-                    "/clarification_responses",
-                    headers={"Prefer": "return=minimal"},
-                    json=resp_row,
+                rpc_res = await client.post(
+                    "/rpc/append_clarification_response_atomic",
+                    json={
+                        "p_project_id": project_id,
+                        "p_clarification_run_id": clarification_run_id,
+                        "p_response": resp_row,
+                        "p_question_id": question.question_id,
+                        "p_question_patch": q_patch,
+                        "p_decision_id": decision.decision_id,
+                        "p_decision_patch": d_patch,
+                        "p_expected_updated_at": (
+                            expected_updated_at.isoformat() if expected_updated_at else None
+                        ),
+                    },
                 )
-                self._raise_for_postgrest_error(r_res)
+                self._raise_for_postgrest_error(rpc_res)
         except httpx.HTTPError as exc:
             logger.warning("Supabase append response network error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
-
-        await self.update_question_and_decision(
-            owner_id=owner_id,
-            project_id=project_id,
-            clarification_run_id=clarification_run_id,
-            question=question,
-            decision=decision,
-        )
 
 
 @lru_cache

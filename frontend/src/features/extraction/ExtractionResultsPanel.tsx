@@ -69,10 +69,7 @@ export function ExtractionResultsPanel({
   const [expandedCandidateIds, setExpandedCandidateIds] = useState<Record<string, boolean>>({});
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
 
-  const sourcesById = useMemo(
-    () => new Map(sources.map((src) => [src.source_id, src])),
-    [sources]
-  );
+  const sourcesById = useMemo(() => new Map(sources.map((src) => [src.source_id, src])), [sources]);
 
   const filteredCandidates = useMemo(() => {
     if (!runResult) return [];
@@ -107,21 +104,22 @@ export function ExtractionResultsPanel({
                   {runResult.provider} · {runResult.model} ({runResult.prompt_version})
                 </Badge>
               )}
-              {runResult?.reused_in_flight && (
-                <Badge tone="neutral">Reused active run</Badge>
-              )}
+              {runResult?.reused_in_flight && <Badge tone="neutral">Reused active run</Badge>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" onClick={onNavigateToSources}>
                 Back to Sources
               </Button>
-              {runResult && !isStale && runResult.candidates.length > 0 && onNavigateToAmbiguity && (
-                <Button variant="outline" size="sm" onClick={onNavigateToAmbiguity}>
-                  <span>Proceed to Ambiguity Analysis</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              )}
+              {runResult &&
+                !isStale &&
+                runResult.candidates.length > 0 &&
+                onNavigateToAmbiguity && (
+                  <Button variant="outline" size="sm" onClick={onNavigateToAmbiguity}>
+                    <span>Proceed to Ambiguity Analysis</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                )}
               <Button
                 variant="primary"
                 isLoading={isProcessing}

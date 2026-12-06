@@ -1,5 +1,15 @@
-import { AlertTriangle, CheckCircle2, FolderOpen, Info, PlusCircle, RefreshCw, Save, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FolderOpen,
+  Info,
+  PlusCircle,
+  RefreshCw,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useOptionalAuth } from "../auth/AuthContext";
 import { useOptionalActiveProject } from "./ActiveProjectContext";
 import { AmbiguityAnalysisPanel } from "../ambiguity/AmbiguityAnalysisPanel";
@@ -42,6 +52,7 @@ export function ProjectIntakeWorkspace({
   const { notify } = useToast();
   const auth = useOptionalAuth();
   const projectCtx = useOptionalActiveProject();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isSupabaseMode = auth?.storageMode === "supabase";
   const {
     draft,
@@ -84,17 +95,88 @@ export function ProjectIntakeWorkspace({
   const [sourceEditorTab, setSourceEditorTab] = useState<"written" | "meeting">("written");
   const [showProjectErrors, setShowProjectErrors] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
+  const pendingInitialLoadRef = useRef(Boolean(initialProjectId));
+  const syncedProjectIdRef = useRef<string | null>(draft.isBackendSynced ? draft.project_id : null);
+
+  useEffect(() => {
+    const nextSyncedId = draft.isBackendSynced ? draft.project_id : null;
+    if (
+      (syncedProjectIdRef.current !== null &&
+        nextSyncedId !== null &&
+        syncedProjectIdRef.current !== nextSyncedId) ||
+      (syncedProjectIdRef.current !== null && nextSyncedId === null)
+    ) {
+      setWorkspaceEpoch((n) => n + 1);
+    }
+    syncedProjectIdRef.current = nextSyncedId;
+  }, [draft.isBackendSynced, draft.project_id]);
 
   useEffect(() => {
     setMainTab(resolvedInitialTab);
   }, [resolvedInitialTab]);
 
   useEffect(() => {
+    if (draft.isBackendSynced && (!initialProjectId || draft.project_id === initialProjectId)) {
+      pendingInitialLoadRef.current = false;
+    } else if (!initialProjectId) {
+      pendingInitialLoadRef.current = false;
+    }
+  }, [draft.isBackendSynced, draft.project_id, initialProjectId]);
+
+  useEffect(() => {
+    if (pendingInitialLoadRef.current || isExplicitNew) return;
+
+    const next = new URLSearchParams(searchParams);
+    let changed = false;
+
+    if (draft.isBackendSynced && draft.project_id) {
+      if (next.get("projectId") !== draft.project_id) {
+        next.set("projectId", draft.project_id);
+        changed = true;
+      }
+      if (next.get("tab") !== mainTab) {
+        next.set("tab", mainTab);
+        changed = true;
+      }
+      if (next.has("new")) {
+        next.delete("new");
+        changed = true;
+      }
+    } else if (mainTab !== "capture") {
+      if (next.get("tab") !== mainTab) {
+        next.set("tab", mainTab);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    draft.isBackendSynced,
+    draft.project_id,
+    isExplicitNew,
+    mainTab,
+    searchParams,
+    setSearchParams,
+  ]);
+
+  useEffect(() => {
     if (isExplicitNew) {
+      pendingInitialLoadRef.current = false;
+      syncedProjectIdRef.current = null;
       resetDraft();
       projectCtx?.clearActiveProject();
       setShowProjectErrors(false);
       setMainTab("capture");
+      setSourceEditorTab("written");
+      setWorkspaceEpoch((n) => n + 1);
+      const cleared = new URLSearchParams(searchParams);
+      cleared.delete("projectId");
+      cleared.delete("tab");
+      cleared.delete("new");
+      setSearchParams(cleared, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isExplicitNew]);
@@ -321,10 +403,19 @@ export function ProjectIntakeWorkspace({
             size="sm"
             disabled={isSubmitting}
             onClick={() => {
+              pendingInitialLoadRef.current = false;
+              syncedProjectIdRef.current = null;
               resetDraft();
               projectCtx?.clearActiveProject();
               setShowProjectErrors(false);
               setMainTab("capture");
+              setSourceEditorTab("written");
+              setWorkspaceEpoch((n) => n + 1);
+              const cleared = new URLSearchParams(searchParams);
+              cleared.delete("projectId");
+              cleared.delete("tab");
+              cleared.delete("new");
+              setSearchParams(cleared, { replace: true });
             }}
           >
             <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -346,7 +437,9 @@ export function ProjectIntakeWorkspace({
 
       {/* Active Project & Switcher */}
       <Card
-        title={draft.isBackendSynced ? draft.metadata.title || "Active Project" : "New Project Workspace"}
+        title={
+          draft.isBackendSynced ? draft.metadata.title || "Active Project" : "New Project Workspace"
+        }
         subtitle="Switch between saved backend projects or save your current draft to start running discovery engines."
       >
         <div className="space-y-3">
@@ -453,6 +546,7 @@ export function ProjectIntakeWorkspace({
       <Tabs
         ariaLabel="Project intake stages"
         activeTabId={mainTab}
+        keepMounted
         onTabChange={(id) => {
           if (id === "review") {
             setShowProjectErrors(true);
@@ -506,6 +600,7 @@ export function ProjectIntakeWorkspace({
                   <Tabs
                     ariaLabel="Source entry mode"
                     activeTabId={sourceEditorTab}
+                    keepMounted
                     onTabChange={(tabId) => setSourceEditorTab(tabId as "written" | "meeting")}
                     items={[
                       {
@@ -516,6 +611,7 @@ export function ProjectIntakeWorkspace({
                             <WrittenRequestEditor
                               editingSource={editingSource}
                               isBusy={isSubmitting}
+                              resetKey={workspaceEpoch}
                               onAdd={async (input) => {
                                 const ok = await addWrittenSource(input);
                                 if (ok) {
@@ -551,6 +647,7 @@ export function ProjectIntakeWorkspace({
                             <MeetingNotesEditor
                               editingSource={editingSource}
                               isBusy={isSubmitting}
+                              resetKey={workspaceEpoch}
                               onAdd={async (input) => {
                                 const ok = await addMeetingNotes(input);
                                 if (ok) {
@@ -588,9 +685,9 @@ export function ProjectIntakeWorkspace({
                   isBusy={isSubmitting}
                   hasDownstreamResults={Boolean(
                     extraction.runResult ||
-                      ambiguity.analysisResult ||
-                      clarifications.runResult ||
-                      projectBrief.activeBrief
+                    ambiguity.analysisResult ||
+                    clarifications.runResult ||
+                    projectBrief.activeBrief
                   )}
                   onEdit={handleEditSource}
                   onRemove={async (sourceId) => {
@@ -634,6 +731,7 @@ export function ProjectIntakeWorkspace({
           {
             id: "review",
             label: `2. Review Information (${draft.sources.length})`,
+            keepMounted: false,
             content: (
               <div className="pt-2">
                 <IntakeReviewPanel
@@ -733,6 +831,8 @@ export function ProjectIntakeWorkspace({
             content: (
               <div className="pt-2">
                 <ClarificationWorkspacePanel
+                  projectId={draft.isBackendSynced ? draft.project_id : undefined}
+                  resetKey={workspaceEpoch}
                   projectTitle={draft.metadata.title}
                   isBackendSynced={draft.isBackendSynced}
                   sources={draft.sources}
@@ -742,6 +842,7 @@ export function ProjectIntakeWorkspace({
                   isGenerating={clarifications.isGenerating}
                   savingQuestionIds={clarifications.savingQuestionIds}
                   error={clarifications.error}
+                  reconcileError={reconciliation.reconcileError}
                   isStale={clarifications.isStale}
                   onGenerate={async (opts) => {
                     const res = await clarifications.generateQuestions(opts);
@@ -769,7 +870,10 @@ export function ProjectIntakeWorkspace({
                   reviewingIds={reconciliation.reviewingIds}
                   onReconcileQuestion={async (qid) => {
                     const res = await reconciliation.reconcileQuestion(qid);
-                    await workflowState.refreshWorkflow();
+                    await Promise.all([
+                      clarifications.refreshClarifications(),
+                      workflowState.refreshWorkflow(),
+                    ]);
                     if (res) {
                       notify({
                         tone: "info",
@@ -781,8 +885,11 @@ export function ProjectIntakeWorkspace({
                   }}
                   onReviewProposal={async (propId, payload) => {
                     const res = await reconciliation.submitProposalReview(propId, payload);
-                    await workflowState.refreshWorkflow();
-                    await projectBrief.refreshBriefs();
+                    await Promise.all([
+                      clarifications.refreshClarifications(),
+                      workflowState.refreshWorkflow(),
+                      projectBrief.refreshBriefs(),
+                    ]);
                     if (res) {
                       notify({
                         tone: "info",
@@ -803,6 +910,7 @@ export function ProjectIntakeWorkspace({
               <div className="pt-2">
                 <ProjectBriefPanel
                   projectTitle={draft.metadata.title}
+                  resetKey={workspaceEpoch}
                   isBackendSynced={draft.isBackendSynced}
                   analysisResult={ambiguity.analysisResult}
                   isAnalysisStale={ambiguity.isStale}
@@ -864,10 +972,19 @@ export function ProjectIntakeWorkspace({
               onClick={async () => {
                 const deleted = await deleteBackendProject(draft.project_id);
                 if (deleted) {
+                  pendingInitialLoadRef.current = false;
+                  syncedProjectIdRef.current = null;
                   projectCtx?.clearActiveProject();
                   setDeleteDialogOpen(false);
                   setShowProjectErrors(false);
                   setMainTab("capture");
+                  setSourceEditorTab("written");
+                  setWorkspaceEpoch((n) => n + 1);
+                  const cleared = new URLSearchParams(searchParams);
+                  cleared.delete("projectId");
+                  cleared.delete("tab");
+                  cleared.delete("new");
+                  setSearchParams(cleared, { replace: true });
                   notify({ tone: "info", title: "Project deleted from backend." });
                 }
               }}

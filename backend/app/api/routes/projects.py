@@ -194,6 +194,7 @@ def get_brief_service(
 
 
 def get_workflow_service(
+    settings: Annotated[Settings, Depends(get_settings)],
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
     extraction_run_store: Annotated[ExtractionRunStore, Depends(get_extraction_run_store)],
     ambiguity_run_store: Annotated[AmbiguityRunStore, Depends(get_ambiguity_run_store)],
@@ -219,6 +220,7 @@ def get_workflow_service(
         clarification_service=clarification_service,
         brief_service=brief_service,
         ledger=ledger,
+        settings=settings,
     )
 
 

@@ -135,8 +135,8 @@ def _format_reconciliation_messages(payload: ReconciliationInput) -> list[tuple[
     messages: list[tuple[str | None, str]] = [
         ("reconciliation_context", json.dumps(meta, ensure_ascii=False))
     ]
-    for resp in payload.target_responses:
-        resp_obj = {
+    resp_payloads = [
+        {
             "response_id": resp.response_id,
             "decision_option": str(resp.decision_option) if resp.decision_option else None,
             "response_source_type": str(resp.response_source_type),
@@ -145,7 +145,18 @@ def _format_reconciliation_messages(payload: ReconciliationInput) -> list[tuple[
             "proposal_text": sanitize_source_text(resp.proposal_text or ""),
             "explanatory_note": sanitize_source_text(resp.explanatory_note or ""),
         }
-        messages.append((resp.response_id, json.dumps(resp_obj, ensure_ascii=False)))
+        for resp in payload.target_responses
+    ]
+    if len(resp_payloads) <= 10:
+        for item in resp_payloads:
+            messages.append((str(item["response_id"]), json.dumps(item, ensure_ascii=False)))
+    else:
+        batch_size = max(2, (len(resp_payloads) + 9) // 10)
+        for batch_idx, start in enumerate(range(0, len(resp_payloads), batch_size), start=1):
+            chunk = resp_payloads[start : start + batch_size]
+            messages.append(
+                (f"responses_batch_{batch_idx}", json.dumps({"items": chunk}, ensure_ascii=False))
+            )
     return messages
 
 

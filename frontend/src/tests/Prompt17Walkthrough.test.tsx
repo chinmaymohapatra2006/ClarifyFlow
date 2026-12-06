@@ -570,7 +570,10 @@ function makeStatefulBackendMock() {
         ? { ok: true, status: 200, json: async () => clarifications }
         : { ok: false, status: 404, json: async () => ({ error: { message: "Not found" } }) };
     }
-    if (url.endsWith("/api/projects/proj_ecom/clarifications/QUE-PAY/responses") && method === "POST") {
+    if (
+      url.endsWith("/api/projects/proj_ecom/clarifications/QUE-PAY/responses") &&
+      method === "POST"
+    ) {
       const resp = {
         response_id: "RES-1",
         question_id: "QUE-PAY",
@@ -615,7 +618,10 @@ function makeStatefulBackendMock() {
         }),
       };
     }
-    if (url.endsWith("/api/projects/proj_ecom/clarifications/QUE-PAY/reconcile") && method === "POST") {
+    if (
+      url.endsWith("/api/projects/proj_ecom/clarifications/QUE-PAY/reconcile") &&
+      method === "POST"
+    ) {
       const nextReconcile: ReconciliationProposalsListResponse = {
         project_id: "proj_ecom",
         is_stale: false,
@@ -630,7 +636,9 @@ function makeStatefulBackendMock() {
             analysis_run_id: "amb_ecom",
             completeness: "complete",
             addresses_question: true,
-            interpreted_facts: [{ field: "gateway", value: "Stripe recommended", confidence_note: "Proposal" }],
+            interpreted_facts: [
+              { field: "gateway", value: "Stripe recommended", confidence_note: "Proposal" },
+            ],
             remaining_uncertainties: [],
             detected_conflicts: [],
             cross_question_matches: [],
@@ -904,8 +912,7 @@ describe("Prompt 17 End-to-End Acceptance Walkthrough (Clothing E-commerce Websi
     fireEvent.click(screen.getByRole("tab", { name: "Call & Meeting Notes" }));
     fireEvent.change(screen.getByRole("textbox", { name: /Meeting Notes/i }), {
       target: {
-        value:
-          "The client mentioned five main pages. They have not selected a payment gateway.",
+        value: "The client mentioned five main pages. They have not selected a payment gateway.",
       },
     });
     fireEvent.click(screen.getByRole("button", { name: /Add Meeting Notes/i }));
@@ -973,13 +980,17 @@ describe("Prompt 17 End-to-End Acceptance Walkthrough (Clothing E-commerce Websi
     expect(await screen.findByText(/Saved with unverified provenance/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Reconcile Answer/i }));
-    expect(await screen.findByText(/Reconciliation Proposals \(Before \/ After Review\)/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Reconciliation Proposals \(Before \/ After Review\)/i)
+    ).toBeInTheDocument();
 
     // 27-32 & 38-40. Engine 4: Brief generation, deliverables separation, edit failure recovery + save
     fireEvent.click(screen.getByRole("tab", { name: /6\. Project Brief/i }));
     fireEvent.click(screen.getAllByRole("button", { name: /Generate Project Brief/i })[0]);
     expect(await screen.findByText(/Client-Approved Deliverables \(0\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Preliminary Deliverables — Awaiting Approval \(1\)/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Preliminary Deliverables — Awaiting Approval \(1\)/i)
+    ).toBeInTheDocument();
     expect(screen.getByText(/We do not need a loyalty program/i)).toBeInTheDocument();
 
     backend.setFailNextBriefSave(true);

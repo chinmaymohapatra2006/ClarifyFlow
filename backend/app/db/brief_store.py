@@ -17,9 +17,9 @@ from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
 from app.db.base import (
     RepositoryConflictError,
-    RepositoryError,
     RepositoryNotFoundError,
     RepositoryUnavailableError,
+    raise_for_postgrest_error,
 )
 from app.schemas.brief import BriefRevisionSummary, ProjectBrief
 
@@ -193,14 +193,7 @@ class SupabaseBriefStore:
 
     @staticmethod
     def _raise_for_postgrest_error(response: httpx.Response) -> None:
-        if response.status_code < 400:
-            return
-        if response.status_code == 409:
-            raise RepositoryConflictError("Conflicting database revision for brief.")
-        if response.status_code in {401, 403}:
-            raise RepositoryNotFoundError("Brief resource does not exist or is inaccessible.")
-        logger.warning("Supabase brief store error status=%s", response.status_code)
-        raise RepositoryError("Database operation failed for project brief.")
+        raise_for_postgrest_error(response, resource="project brief")
 
     @staticmethod
     def _row_to_brief(row: dict[str, Any]) -> ProjectBrief:
@@ -348,6 +341,29 @@ class SupabaseBriefStore:
 
         try:
             async with self._client() as client:
+                if revision_entry is not None:
+                    rpc_res = await client.post(
+                        "/rpc/update_brief_with_revision",
+                        json={
+                            "p_project_id": project_id,
+                            "p_brief_id": next_brief.brief_id,
+                            "p_expected_revision": expected_revision,
+                            "p_next_revision": next_brief.revision,
+                            "p_status": next_brief.status,
+                            "p_review_status": str(next_brief.review_status),
+                            "p_brief_payload": payload,
+                            "p_revision_id": f"brev_{uuid4().hex[:12]}",
+                            "p_revision_version": revision_entry.version,
+                            "p_event_type": revision_entry.event_type,
+                            "p_overview_snapshot": revision_entry.overview_snapshot,
+                            "p_edited_by": owner_id,
+                            "p_note": revision_entry.note,
+                            "p_now": revision_entry.created_at.isoformat(),
+                        },
+                    )
+                    self._raise_for_postgrest_error(rpc_res)
+                    return self._row_to_brief(rpc_res.json())
+
                 res = await client.patch(
                     "/project_briefs",
                     params={
@@ -367,28 +383,22 @@ class SupabaseBriefStore:
                 self._raise_for_postgrest_error(res)
                 rows = res.json()
                 if not rows:
-                    raise RepositoryConflictError(
-                        "Brief changed concurrently or does not exist. Refresh and retry."
-                    )
-
-                if revision_entry is not None:
-                    rev_res = await client.post(
-                        "/project_brief_revisions",
-                        headers={"Prefer": "return=minimal"},
-                        json={
-                            "id": f"brev_{uuid4().hex[:12]}",
-                            "brief_id": next_brief.brief_id,
-                            "project_id": project_id,
-                            "version": revision_entry.version,
-                            "revision": revision_entry.revision,
-                            "event_type": revision_entry.event_type,
-                            "overview_snapshot": revision_entry.overview_snapshot,
-                            "edited_by": owner_id,
-                            "note": revision_entry.note,
-                            "created_at": revision_entry.created_at.isoformat(),
+                    existing = await client.get(
+                        "/project_briefs",
+                        params={
+                            "project_id": f"eq.{project_id}",
+                            "id": f"eq.{next_brief.brief_id}",
+                            "select": "id",
                         },
                     )
-                    self._raise_for_postgrest_error(rev_res)
+                    self._raise_for_postgrest_error(existing)
+                    if not existing.json():
+                        raise RepositoryNotFoundError(
+                            f"Project brief '{next_brief.brief_id}' was not found."
+                        )
+                    raise RepositoryConflictError(
+                        "Brief changed concurrently. Refresh and retry."
+                    )
 
                 return self._row_to_brief(rows[0])
         except httpx.HTTPError as exc:

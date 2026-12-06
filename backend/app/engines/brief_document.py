@@ -76,13 +76,23 @@ class BriefDocumentBuilder:
             if not visible:
                 return
             num, heading = order_lookup.get(section_id, (default_num, default_heading))
+            sec_blocks = list(blocks)
+            note_txt = _sanitize_doc_text((brief.section_notes or {}).get(section_id) or "")
+            if note_txt:
+                sec_blocks.append(
+                    BriefDocumentBlock(
+                        block_id=f"blk-note-{section_id}",
+                        block_type="paragraph",
+                        text=f"Section Note: {note_txt}",
+                    )
+                )
             sections.append(
                 BriefDocumentSection(
                     section_id=section_id,
                     section_number=num,
                     heading=heading,
                     editable=editable,
-                    blocks=blocks,
+                    blocks=sec_blocks,
                 )
             )
 

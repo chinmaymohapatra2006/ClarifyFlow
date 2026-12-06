@@ -19,8 +19,9 @@ export function useReconciliation(options: {
 }) {
   const { projectId, isBackendSynced, sourcesSignature } = options;
 
-  const [reconcileState, setReconcileState] =
-    useState<ReconciliationProposalsListResponse | null>(null);
+  const [reconcileState, setReconcileState] = useState<ReconciliationProposalsListResponse | null>(
+    null
+  );
   const [reconcilingIds, setReconcilingIds] = useState<Record<string, boolean>>({});
   const [reviewingIds, setReviewingIds] = useState<Record<string, boolean>>({});
   const [reconcileError, setReconcileError] = useState<string | null>(null);
@@ -34,6 +35,9 @@ export function useReconciliation(options: {
       if (err instanceof ApiClientError && err.statusCode === 404) {
         return;
       }
+      setReconcileError(
+        err instanceof ApiClientError ? err.message : "Unable to load reconciliation proposals."
+      );
     }
   }, [projectId, isBackendSynced]);
 
@@ -83,9 +87,7 @@ export function useReconciliation(options: {
           if (!prev) return prev;
           return {
             ...prev,
-            proposals: prev.proposals.map((p) =>
-              p.proposal_id === proposalId ? res.proposal : p
-            ),
+            proposals: prev.proposals.map((p) => (p.proposal_id === proposalId ? res.proposal : p)),
             working_draft_requirements: res.updated_requirement
               ? prev.working_draft_requirements.map((d) =>
                   d.requirement_id === res.updated_requirement!.requirement_id

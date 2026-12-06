@@ -41,7 +41,7 @@ class AIProviderManager:
         max_validation_retries: int = 1,
         base_backoff_seconds: float = 0.25,
         max_backoff_seconds: float = 4.0,
-        max_input_chars: int = 40000,
+        max_input_chars: int = 80000,
         max_input_messages: int = 20,
         max_concurrent_requests: int = 3,
     ) -> None:

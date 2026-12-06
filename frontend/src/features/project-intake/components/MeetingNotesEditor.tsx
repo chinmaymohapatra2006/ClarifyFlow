@@ -9,6 +9,7 @@ import { INTAKE_LIMITS, validateMeetingNotes, type FieldErrors } from "../valida
 interface MeetingNotesEditorProps {
   editingSource: IntakeSourceRecord | null;
   isBusy?: boolean;
+  resetKey?: string | number;
   onAdd: (input: MeetingNotesInput) => Promise<boolean> | boolean;
   onUpdate: (sourceId: string, input: MeetingNotesInput) => Promise<boolean> | boolean;
   onCancelEdit: () => void;
@@ -23,6 +24,7 @@ const MEETING_TYPE_OPTIONS: Array<{ value: MeetingTypeOption; label: string }> =
 export function MeetingNotesEditor({
   editingSource,
   isBusy = false,
+  resetKey,
   onAdd,
   onUpdate,
   onCancelEdit,
@@ -38,6 +40,18 @@ export function MeetingNotesEditor({
   const titleRef = useRef<HTMLInputElement | null>(null);
   const dateRef = useRef<HTMLInputElement | null>(null);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
+  const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+
+  useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      setMeetingType("phone_call_notes");
+      setTitle("");
+      setMeetingDate("");
+      setNotes("");
+      setErrors({});
+    }
+  }, [resetKey]);
 
   useEffect(() => {
     if (isEditing && editingSource) {
@@ -93,7 +107,9 @@ export function MeetingNotesEditor({
 
   return (
     <Card
-      title={isEditing ? `Edit Meeting Notes (${editingSource.source_id})` : "Add Call or Meeting Notes"}
+      title={
+        isEditing ? `Edit Meeting Notes (${editingSource.source_id})` : "Add Call or Meeting Notes"
+      }
       subtitle="Manually record what the client discussed during calls or meetings. Notes remain marked as freelancer-entered and unverified until confirmed by the client."
     >
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">

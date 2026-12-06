@@ -8,6 +8,22 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+
+class RepositoryError(Exception):
+    """Base storage error insulated from backend-specific driver exceptions."""
+
+
+class RepositoryNotFoundError(RepositoryError):
+    """Raised when a requested project or source does not exist or is inaccessible."""
+
+
+class RepositoryConflictError(RepositoryError):
+    """Raised on conflicting state or optimistic concurrency revision mismatch."""
+
+
+class RepositoryUnavailableError(RepositoryError):
+    """Raised when the backing database service cannot be reached or times out."""
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,6 +81,41 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "code": "validation_error",
                     "message": "Request validation failed.",
                     "details": {"errors": jsonable_encoder(exc.errors())},
+                }
+            },
+        )
+
+    @app.exception_handler(RepositoryError)
+    async def handle_repository_error(request: Request, exc: RepositoryError) -> JSONResponse:
+        if isinstance(exc, RepositoryNotFoundError):
+            http_status = status.HTTP_404_NOT_FOUND
+            code = "NOT_FOUND"
+            message = "The requested resource was not found."
+        elif isinstance(exc, RepositoryConflictError):
+            http_status = status.HTTP_409_CONFLICT
+            code = "CONFLICT"
+            message = "Conflicting update detected. Refresh and retry."
+        elif isinstance(exc, RepositoryUnavailableError):
+            http_status = status.HTTP_503_SERVICE_UNAVAILABLE
+            code = "DATABASE_UNAVAILABLE"
+            message = "Database service is temporarily unavailable."
+        else:
+            http_status = status.HTTP_500_INTERNAL_SERVER_ERROR
+            code = "REPOSITORY_ERROR"
+            message = "A storage error occurred while processing the request."
+
+        logger.warning(
+            "Handled repository error: %s",
+            code,
+            extra={"path": request.url.path, "status_code": http_status},
+        )
+        return JSONResponse(
+            status_code=http_status,
+            content={
+                "error": {
+                    "code": code,
+                    "message": message,
+                    "details": {},
                 }
             },
         )

@@ -37,7 +37,8 @@ function readStoredProject(): ActiveProjectSummary | null {
         projectId: parsed.projectId,
         title: parsed.title,
         category: typeof parsed.category === "string" ? parsed.category : "website_development",
-        workflowStatus: typeof parsed.workflowStatus === "string" ? parsed.workflowStatus : "new_project",
+        workflowStatus:
+          typeof parsed.workflowStatus === "string" ? parsed.workflowStatus : "new_project",
         sourceCount: typeof parsed.sourceCount === "number" ? parsed.sourceCount : 0,
       };
     }

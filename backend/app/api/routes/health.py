@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app.core.auth import _extract_bearer_token, verify_supabase_access_token
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import enforce_public_read_rate_limit
 from app.schemas.health import HealthResponse
 
 router = APIRouter(tags=["health"])
@@ -99,6 +100,7 @@ async def get_readiness(
     "/health/ai",
     response_model=AIHealthStatusResponse,
     summary="Safe AI provider configuration diagnostics",
+    dependencies=[Depends(enforce_public_read_rate_limit)],
 )
 async def get_ai_health(
     settings: Annotated[Settings, Depends(get_settings)],

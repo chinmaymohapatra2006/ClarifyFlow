@@ -72,14 +72,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let mounted = true;
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (!mounted) return;
-      if (error) {
-        setAuthError(error.message);
-      }
-      setSession(data.session ?? null);
-      setAuthLoading(false);
-    });
+    void supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!mounted) return;
+        if (error) {
+          setAuthError(error.message);
+        }
+        setSession(data.session ?? null);
+        setAuthLoading(false);
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setAuthError(
+          err instanceof Error ? err.message : "Unable to inspect authentication session."
+        );
+        setSession(null);
+        setAuthLoading(false);
+      });
 
     const {
       data: { subscription },

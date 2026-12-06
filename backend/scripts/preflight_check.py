@@ -28,6 +28,7 @@ REQUIRED_MIGRATIONS = (
     "0004_engine4_project_briefs.sql",
     "0005_security_and_integrity_hardening.sql",
     "0006_persistent_extraction_ambiguity_workflow.sql",
+    "0007_audit_remediation_integrity_and_rpcs.sql",
 )
 
 

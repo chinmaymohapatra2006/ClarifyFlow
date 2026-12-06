@@ -38,6 +38,7 @@ export function AppShell({
   const location = useLocation();
   const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
 
   const searchParams = new URLSearchParams(location.search);
   const urlProjectId = searchParams.get("projectId");
@@ -55,6 +56,28 @@ export function AppShell({
       if (event.key === "Escape") {
         setMobileNavOpen(false);
         mobileMenuBtnRef.current?.focus();
+        return;
+      }
+      if (event.key === "Tab" && mobileDrawerRef.current) {
+        const focusable = Array.from(
+          mobileDrawerRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) {
+          event.preventDefault();
+          mobileDrawerRef.current.focus();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -83,9 +106,7 @@ export function AppShell({
     }
     if (item.id === "new-project") {
       return (
-        location.pathname === "/projects/new" &&
-        !urlProjectId &&
-        searchParams.get("tab") === null
+        location.pathname === "/projects/new" && !urlProjectId && searchParams.get("tab") === null
       );
     }
     if (item.group === "workflow") {
@@ -213,7 +234,10 @@ export function AppShell({
       >
         <div className="flex h-[var(--cf-header-height)] items-center justify-between border-b border-[var(--cf-border)] px-3">
           {!sidebarCollapsed && (
-            <Link to="/" className="flex items-center gap-2.5 min-w-0 rounded-[var(--cf-radius-sm)]">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 min-w-0 rounded-[var(--cf-radius-sm)]"
+            >
               <div
                 aria-hidden="true"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--cf-radius-md)] bg-[var(--cf-primary)] text-xs font-bold text-[var(--cf-primary-foreground)]"
@@ -246,7 +270,14 @@ export function AppShell({
 
       {/* Mobile Navigation Drawer */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-[var(--cf-z-drawer)] flex md:hidden" role="presentation">
+        <div
+          ref={mobileDrawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation drawer"
+          tabIndex={-1}
+          className="fixed inset-0 z-[var(--cf-z-drawer)] flex md:hidden"
+        >
           <div
             aria-hidden="true"
             className="fixed inset-0 bg-[var(--cf-backdrop)]"
@@ -335,7 +366,10 @@ export function AppShell({
                   title={`Open ${activeProject.title}`}
                   className="hidden sm:inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border border-[var(--cf-border)] bg-[var(--cf-surface-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--cf-text-secondary)] hover:border-[var(--cf-primary)] hover:text-[var(--cf-text-primary)] transition-colors"
                 >
-                  <FolderOpen className="h-3 w-3 shrink-0 text-[var(--cf-primary)]" aria-hidden="true" />
+                  <FolderOpen
+                    className="h-3 w-3 shrink-0 text-[var(--cf-primary)]"
+                    aria-hidden="true"
+                  />
                   <span className="truncate">{activeProject.title}</span>
                 </Link>
               )}
