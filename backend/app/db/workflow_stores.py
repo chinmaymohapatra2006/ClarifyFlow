@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict
 from copy import deepcopy
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -14,6 +15,7 @@ import httpx
 from fastapi import status
 
 from app.core.exceptions import AppError
+from app.core.http_clients import open_supabase_rest_client
 from app.db.base import (
     RepositoryError,
     RepositoryUnavailableError,
@@ -28,6 +30,7 @@ logger = logging.getLogger(__name__)
 _SUPABASE_STORAGE_NOTICE = (
     "Persisted in Supabase PostgreSQL with project-owner Row Level Security."
 )
+_MAX_COORDINATOR_HISTORY = 5000
 
 
 def _consume_future_exc(fut: asyncio.Future[Any]) -> None:
@@ -40,9 +43,14 @@ class _SharedFlightCoordinator:
 
     def __init__(self) -> None:
         self._in_flight: dict[tuple[str, ...], asyncio.Future[Any]] = {}
+        self._stage_in_flight: dict[
+            tuple[str, str, str, str, int, bool, bool],
+            asyncio.Future[tuple[str | None, object]],
+        ] = {}
         self._active_lock = asyncio.Lock()
         self._active_ops: dict[tuple[str, str], tuple[WorkflowStageId, str, str, datetime]] = {}
-        self._completed_ops: set[str] = set()
+        self._completed_ops: OrderedDict[str, None] = OrderedDict()
+        self._started_at_cache: OrderedDict[str, datetime] = OrderedDict()
 
     def get_future(self, key: tuple[str, ...]) -> asyncio.Future[Any] | None:
         fut = self._in_flight.get(key)
@@ -59,6 +67,55 @@ class _SharedFlightCoordinator:
 
     def clear_future(self, key: tuple[str, ...]) -> None:
         self._in_flight.pop(key, None)
+
+    def get_stage_future(
+        self, key: tuple[str, str, str, str, int, bool, bool]
+    ) -> asyncio.Future[tuple[str | None, object]] | None:
+        fut = self._stage_in_flight.get(key)
+        if fut is not None and fut.done():
+            self._stage_in_flight.pop(key, None)
+            return None
+        return fut
+
+    def register_stage_future(
+        self, key: tuple[str, str, str, str, int, bool, bool]
+    ) -> asyncio.Future[tuple[str | None, object]]:
+        fut: asyncio.Future[tuple[str | None, object]] = (
+            asyncio.get_running_loop().create_future()
+        )
+        fut.add_done_callback(_consume_future_exc)
+        self._stage_in_flight[key] = fut
+        return fut
+
+    def clear_stage_future(
+        self,
+        key: tuple[str, str, str, str, int, bool, bool],
+        expected: asyncio.Future[tuple[str | None, object]],
+    ) -> None:
+        if self._stage_in_flight.get(key) is expected:
+            self._stage_in_flight.pop(key, None)
+
+    def mark_completed_op(self, op_id: str) -> bool:
+        """Record completed op_id in a bounded LRU set; return False if already recorded."""
+        if op_id in self._completed_ops:
+            self._completed_ops.move_to_end(op_id)
+            return False
+        self._completed_ops[op_id] = None
+        while len(self._completed_ops) > _MAX_COORDINATOR_HISTORY:
+            self._completed_ops.popitem(last=False)
+        return True
+
+    def is_op_completed(self, op_id: str) -> bool:
+        return op_id in self._completed_ops
+
+    def record_started_at(self, op_id: str, started_at: datetime) -> None:
+        self._started_at_cache[op_id] = started_at
+        self._started_at_cache.move_to_end(op_id)
+        while len(self._started_at_cache) > _MAX_COORDINATOR_HISTORY:
+            self._started_at_cache.popitem(last=False)
+
+    def pop_started_at(self, op_id: str) -> datetime | None:
+        return self._started_at_cache.pop(op_id, None)
 
 
 @lru_cache
@@ -80,22 +137,21 @@ class _BaseSupabasePostgrestAdapter:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._rest_base = f"{supabase_url.rstrip('/')}/rest/v1"
-        self._publishable_key = publishable_key
-        self._access_token = access_token
+        self._headers = {
+            "apikey": publishable_key,
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
         self._timeout_seconds = timeout_seconds
         self._transport = transport
 
-    def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
-            base_url=self._rest_base,
-            timeout=self._timeout_seconds,
+    def _client(self):  # type: ignore[no-untyped-def]
+        return open_supabase_rest_client(
+            rest_url=self._rest_base,
+            headers=self._headers,
+            timeout_seconds=self._timeout_seconds,
             transport=self._transport,
-            headers={
-                "apikey": self._publishable_key,
-                "Authorization": f"Bearer {self._access_token}",
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-            },
         )
 
     @staticmethod
@@ -389,7 +445,6 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
             transport=transport,
         )
         self._coordinator = coordinator or get_shared_workflow_coordinator()
-        self._started_at_cache: dict[str, datetime] = {}
 
     @staticmethod
     def _row_to_record(row: dict[str, Any]) -> WorkflowRunRecord:
@@ -443,7 +498,7 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
 
             run_id = f"wf_{uuid4().hex[:10]}"
             self._coordinator._active_ops[key] = (stage, source_fingerprint, run_id, now)
-            self._started_at_cache[run_id] = now
+            self._coordinator.record_started_at(run_id, now)
 
         row = {
             "op_id": run_id,
@@ -470,7 +525,7 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
                 active_now = self._coordinator._active_ops.get((owner_id, project_id))
                 if active_now is not None and active_now[2] == run_id:
                     self._coordinator._active_ops.pop((owner_id, project_id), None)
-            self._started_at_cache.pop(run_id, None)
+            self._coordinator.pop_started_at(run_id)
             logger.warning(
                 "Supabase try_start workflow ledger network error: %s",
                 type(exc).__name__,
@@ -481,7 +536,7 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
                 active_now = self._coordinator._active_ops.get((owner_id, project_id))
                 if active_now is not None and active_now[2] == run_id:
                     self._coordinator._active_ops.pop((owner_id, project_id), None)
-            self._started_at_cache.pop(run_id, None)
+            self._coordinator.pop_started_at(run_id)
             raise
         return run_id
 
@@ -503,11 +558,10 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
             active = self._coordinator._active_ops.get(key)
             if active is not None and active[2] == op_id:
                 self._coordinator._active_ops.pop(key, None)
-            if op_id in self._coordinator._completed_ops:
+            if not self._coordinator.mark_completed_op(op_id):
                 return
-            self._coordinator._completed_ops.add(op_id)
 
-        started_at = self._started_at_cache.pop(op_id, None) or datetime.now(UTC)
+        started_at = self._coordinator.pop_started_at(op_id) or datetime.now(UTC)
         now = datetime.now(UTC)
         duration_ms = max(0, int((now - started_at).total_seconds() * 1000))
 
@@ -528,7 +582,7 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
 
                 upd_res = await client.patch(
                     "/workflow_run_ledger",
-                    params={"project_id": f"eq.{project_id}", "run_id": f"eq.{op_id}"},
+                    params={"project_id": f"eq.{project_id}", "op_id": f"eq.{op_id}"},
                     headers={"Prefer": "return=minimal"},
                     json={
                         "run_id": actual_run_id or op_id,
@@ -563,17 +617,17 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
             active = self._coordinator._active_ops.get(key)
             if active is not None and active[2] == op_id:
                 self._coordinator._active_ops.pop(key, None)
-            if op_id in self._coordinator._completed_ops:
+            if self._coordinator.is_op_completed(op_id):
                 return
 
-        started_at = self._started_at_cache.pop(op_id, None) or datetime.now(UTC)
+        started_at = self._coordinator.pop_started_at(op_id) or datetime.now(UTC)
         now = datetime.now(UTC)
         duration_ms = max(0, int((now - started_at).total_seconds() * 1000))
         try:
             async with self._client() as client:
                 res = await client.patch(
                     "/workflow_run_ledger",
-                    params={"project_id": f"eq.{project_id}", "run_id": f"eq.{op_id}"},
+                    params={"project_id": f"eq.{project_id}", "op_id": f"eq.{op_id}"},
                     headers={"Prefer": "return=minimal"},
                     json={
                         "status": "failed",
@@ -601,9 +655,9 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
         active = self._coordinator._active_ops.get(key)
         if active is not None and active[2] == op_id:
             self._coordinator._active_ops.pop(key, None)
-        if op_id in self._coordinator._completed_ops:
+        if self._coordinator.is_op_completed(op_id):
             return
-        self._started_at_cache.pop(op_id, None)
+        self._coordinator.pop_started_at(op_id)
 
     async def record_direct_failure(
         self,
@@ -617,8 +671,11 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
         upstream_run_id: str | None = None,
     ) -> None:
         now = datetime.now(UTC)
+        err_id = f"wferr_{uuid4().hex[:8]}"
         row = {
-            "run_id": f"wferr_{uuid4().hex[:8]}",
+            "op_id": err_id,
+            "run_id": err_id,
+            "artifact_run_id": None,
             "project_id": project_id,
             "stage": stage,
             "status": "failed",

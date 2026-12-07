@@ -20,8 +20,18 @@ export function useClarifications(options: {
   sourcesSignature: string;
   analysisResult: AmbiguityAnalysisResult | null;
   isAnalysisStale: boolean;
+  enabled?: boolean;
 }) {
-  const { projectId, isBackendSynced, sourcesSignature, analysisResult, isAnalysisStale } = options;
+  const {
+    projectId,
+    isBackendSynced,
+    sourcesSignature,
+    analysisResult,
+    isAnalysisStale,
+    enabled = true,
+  } = options;
+  const loadedKeyRef = useRef<string | null>(null);
+  const loadKey = `${projectId}:${sourcesSignature}`;
 
   const [runResult, setRunResult] = useState<ClarificationRunResult | null>(null);
   const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
@@ -51,23 +61,28 @@ export function useClarifications(options: {
   }, [projectId, isBackendSynced, sourcesSignature]);
 
   useEffect(() => {
+    loadedKeyRef.current = null;
     setRunResult(null);
     setCapturedSignature(null);
     setError(null);
+  }, [projectId, isBackendSynced, sourcesSignature]);
 
-    if (!isBackendSynced) return;
+  useEffect(() => {
+    if (!isBackendSynced || !enabled || loadedKeyRef.current === loadKey) return;
 
     let active = true;
     void (async () => {
       try {
         const latest = await getProjectClarifications(projectId);
         if (active) {
+          loadedKeyRef.current = loadKey;
           setRunResult(latest);
           setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
         }
       } catch (err) {
         if (!active) return;
         if (err instanceof ApiClientError && err.statusCode === 404) {
+          loadedKeyRef.current = loadKey;
           return;
         }
         setError(
@@ -79,7 +94,7 @@ export function useClarifications(options: {
     return () => {
       active = false;
     };
-  }, [projectId, isBackendSynced, sourcesSignature]);
+  }, [projectId, isBackendSynced, sourcesSignature, enabled, loadKey]);
 
   const generateQuestions = useCallback(
     async (opts?: { max_questions?: number; force_regenerate?: boolean }) => {

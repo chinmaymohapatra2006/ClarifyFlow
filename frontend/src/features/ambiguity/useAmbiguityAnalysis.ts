@@ -9,9 +9,18 @@ export function useAmbiguityAnalysis(options: {
   sourcesSignature: string;
   extractionResult: ExtractionRunResult | null;
   isExtractionStale: boolean;
+  enabled?: boolean;
 }) {
-  const { projectId, isBackendSynced, sourcesSignature, extractionResult, isExtractionStale } =
-    options;
+  const {
+    projectId,
+    isBackendSynced,
+    sourcesSignature,
+    extractionResult,
+    isExtractionStale,
+    enabled = true,
+  } = options;
+  const loadedKeyRef = useRef<string | null>(null);
+  const loadKey = `${projectId}:${sourcesSignature}`;
 
   const [analysisResult, setAnalysisResult] = useState<AmbiguityAnalysisResult | null>(null);
   const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
@@ -38,23 +47,28 @@ export function useAmbiguityAnalysis(options: {
   }, [projectId, isBackendSynced, sourcesSignature]);
 
   useEffect(() => {
+    loadedKeyRef.current = null;
     setAnalysisResult(null);
     setCapturedSignature(null);
     setError(null);
+  }, [projectId, isBackendSynced, sourcesSignature]);
 
-    if (!isBackendSynced) return;
+  useEffect(() => {
+    if (!isBackendSynced || !enabled || loadedKeyRef.current === loadKey) return;
 
     let active = true;
     void (async () => {
       try {
         const latest = await getLatestAmbiguityAnalysis(projectId);
         if (active) {
+          loadedKeyRef.current = loadKey;
           setAnalysisResult(latest);
           setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
         }
       } catch (err) {
         if (!active) return;
         if (err instanceof ApiClientError && err.statusCode === 404) {
+          loadedKeyRef.current = loadKey;
           return;
         }
         setError(
@@ -66,7 +80,7 @@ export function useAmbiguityAnalysis(options: {
     return () => {
       active = false;
     };
-  }, [projectId, isBackendSynced, sourcesSignature]);
+  }, [projectId, isBackendSynced, sourcesSignature, enabled, loadKey]);
 
   const runAnalysis = useCallback(async (): Promise<AmbiguityAnalysisResult | null> => {
     if (!isBackendSynced || inFlightRef.current) return null;

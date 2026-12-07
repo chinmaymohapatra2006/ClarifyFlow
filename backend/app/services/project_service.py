@@ -203,10 +203,16 @@ class ProjectService:
         *,
         owner_id: str | None = None,
         storage_mode: str = "in_memory_development",
+        limit: int = 100,
+        offset: int = 0,
     ) -> ProjectListResponse:
         """Return lightweight summaries for projects owned by the caller."""
         try:
-            summaries = await self._repository.list_project_summaries(owner_id=owner_id)
+            summaries = await self._repository.list_project_summaries(
+                owner_id=owner_id,
+                limit=limit,
+                offset=offset,
+            )
         except RepositoryError as exc:
             raise self._map_repository_error(exc, "Unable to list projects.") from exc
 
@@ -317,6 +323,7 @@ class ProjectService:
                     }
                 ),
                 owner_id=owner_id,
+                include_sources=False,
             )
             return created
         except RepositoryNotFoundError as exc:
@@ -453,6 +460,7 @@ class ProjectService:
                         }
                     ),
                     owner_id=owner_id,
+                    include_sources=False,
                 )
             return saved_source
         except RepositoryConflictError as exc:
@@ -520,6 +528,7 @@ class ProjectService:
                     }
                 ),
                 owner_id=owner_id,
+                include_sources=False,
             )
         except RepositoryError as exc:
             raise self._map_repository_error(

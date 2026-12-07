@@ -7,8 +7,11 @@ export function useRequirementExtraction(options: {
   projectId: string;
   isBackendSynced: boolean;
   sourcesSignature: string;
+  enabled?: boolean;
 }) {
-  const { projectId, isBackendSynced, sourcesSignature } = options;
+  const { projectId, isBackendSynced, sourcesSignature, enabled = true } = options;
+  const loadedKeyRef = useRef<string | null>(null);
+  const loadKey = `${projectId}:${sourcesSignature}`;
 
   const [runResult, setRunResult] = useState<ExtractionRunResult | null>(null);
   const [capturedSignature, setCapturedSignature] = useState<string | null>(null);
@@ -37,23 +40,28 @@ export function useRequirementExtraction(options: {
   }, [projectId, isBackendSynced, sourcesSignature]);
 
   useEffect(() => {
+    loadedKeyRef.current = null;
     setRunResult(null);
     setCapturedSignature(null);
     setError(null);
+  }, [projectId, isBackendSynced, sourcesSignature]);
 
-    if (!isBackendSynced) return;
+  useEffect(() => {
+    if (!isBackendSynced || !enabled || loadedKeyRef.current === loadKey) return;
 
     let active = true;
     void (async () => {
       try {
         const latest = await getLatestExtraction(projectId);
         if (active) {
+          loadedKeyRef.current = loadKey;
           setRunResult(latest);
           setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
         }
       } catch (err) {
         if (!active) return;
         if (err instanceof ApiClientError && err.statusCode === 404) {
+          loadedKeyRef.current = loadKey;
           return;
         }
         setError(
@@ -65,7 +73,7 @@ export function useRequirementExtraction(options: {
     return () => {
       active = false;
     };
-  }, [projectId, isBackendSynced, sourcesSignature]);
+  }, [projectId, isBackendSynced, sourcesSignature, enabled, loadKey]);
 
   const runExtraction = useCallback(async (): Promise<ExtractionRunResult | null> => {
     if (!isBackendSynced || inFlightRef.current) return null;

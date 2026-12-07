@@ -12,7 +12,7 @@ from app.core.exceptions import (
     RepositoryUnavailableError,
 )
 from app.schemas.api_projects import ProjectSummaryResponse
-from app.schemas.contracts import ProjectBrief, SourceRecord
+from app.schemas.contracts import SourceRecord
 from app.schemas.project import Project
 
 __all__ = [
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 @runtime_checkable
 class ProjectRepository(Protocol):
-    """Replaceable persistence contract for projects, sources, and briefs."""
+    """Replaceable persistence contract for projects and sources."""
 
     async def create_project(self, project: Project) -> Project:
         """Persist a new project and its initial sources atomically."""
@@ -46,7 +46,11 @@ class ProjectRepository(Protocol):
         ...
 
     async def list_project_summaries(
-        self, *, owner_id: str | None = None
+        self,
+        *,
+        owner_id: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
     ) -> list[ProjectSummaryResponse]:
         """List lightweight project summaries without loading full source content."""
         ...
@@ -57,6 +61,7 @@ class ProjectRepository(Protocol):
         *,
         owner_id: str | None = None,
         expected_revision: int | None = None,
+        include_sources: bool = True,
     ) -> Project:
         """Persist updated project metadata and status with optional concurrency check."""
         ...
@@ -92,14 +97,6 @@ class ProjectRepository(Protocol):
         self, project_id: str, source_id: str, *, owner_id: str | None = None
     ) -> bool:
         """Delete a source from a project; return False if missing."""
-        ...
-
-    async def save_sources(self, project_id: str, sources: list[SourceRecord]) -> None:
-        """Persist source records for a project."""
-        ...
-
-    async def get_brief(self, project_id: str) -> ProjectBrief | None:
-        """Retrieve the latest project brief if one exists."""
         ...
 
 

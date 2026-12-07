@@ -419,12 +419,20 @@ class BriefService:
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        briefs = await self._brief_store.list_briefs(owner_id, project_id)
         current_fp = compute_source_fingerprint(project.sources)
-        latest_extraction = await self._extraction_run_store.get_latest_run(owner_id, project_id)
-        latest_analysis = await self._ambiguity_run_store.get_latest_run(owner_id, project_id)
-        clarification_run = await self._clarification_store.get_latest_run(owner_id, project_id)
-        working_drafts = await self._reconciliation_store.list_working_drafts(owner_id, project_id)
+        (
+            briefs,
+            latest_extraction,
+            latest_analysis,
+            clarification_run,
+            working_drafts,
+        ) = await asyncio.gather(
+            self._brief_store.list_briefs(owner_id, project_id),
+            self._extraction_run_store.get_latest_run(owner_id, project_id),
+            self._ambiguity_run_store.get_latest_run(owner_id, project_id),
+            self._clarification_store.get_latest_run(owner_id, project_id),
+            self._reconciliation_store.list_working_drafts(owner_id, project_id),
+        )
 
         evaluated = [
             self._apply_storage_meta(

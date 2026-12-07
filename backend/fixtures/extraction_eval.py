@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 
@@ -43,7 +44,12 @@ class ExtractionQualityReport(BaseModel):
     case_failures: list[str] = Field(default_factory=list)
 
 
-async def evaluate_extraction_dataset(*, use_v1_prompt: bool = False) -> ExtractionQualityReport:
+async def evaluate_extraction_dataset(
+    *,
+    use_v1_prompt: bool = False,
+    ai_manager: AIProviderManager | None = None,
+    provider_label: str = "mock",
+) -> ExtractionQualityReport:
     """Execute the 30-case synthetic dataset and compute exact separated quality metrics."""
     cases = build_extraction_evaluation_dataset()
     prompt_tpl = EXTRACTION_PROMPT_V1 if use_v1_prompt else EXTRACTION_PROMPT_V2
@@ -79,20 +85,23 @@ async def evaluate_extraction_dataset(*, use_v1_prompt: bool = False) -> Extract
         case_failures.append(f"[{category}] {message}")
 
     for case in cases:
-        mock = MockProvider(
-            scenario="success",
-            fixtures={
-                "requirement_extraction": {
-                    "candidates": case.mock_candidates,
-                    "warnings": [],
-                }
-            },
-        )
-        manager = AIProviderManager(
-            providers={AIProviderKind.MOCK: mock},
-            primary_provider=AIProviderKind.MOCK,
-            mock_mode=True,
-        )
+        if ai_manager is not None:
+            manager = ai_manager
+        else:
+            mock = MockProvider(
+                scenario="success",
+                fixtures={
+                    "requirement_extraction": {
+                        "candidates": case.mock_candidates,
+                        "warnings": [],
+                    }
+                },
+            )
+            manager = AIProviderManager(
+                providers={AIProviderKind.MOCK: mock},
+                primary_provider=AIProviderKind.MOCK,
+                mock_mode=True,
+            )
         engine = RequirementExtractionEngine(manager, prompt_template=prompt_tpl)
 
         if case.expect_input_error:
@@ -223,7 +232,7 @@ async def evaluate_extraction_dataset(*, use_v1_prompt: bool = False) -> Extract
     unsupported_remaining = max(0, extracted_candidates - semantic_aligned_candidates)
 
     return ExtractionQualityReport(
-        provider="mock",
+        provider=provider_label,
         model=seen_model,
         prompt_version=prompt_tpl.prompt_version,
         dataset_version=DATASET_VERSION,
@@ -250,8 +259,34 @@ async def evaluate_extraction_dataset(*, use_v1_prompt: bool = False) -> Extract
 
 
 if __name__ == "__main__":
-    v1_report = asyncio.run(evaluate_extraction_dataset(use_v1_prompt=True))
-    v2_report = asyncio.run(evaluate_extraction_dataset(use_v1_prompt=False))
+    parser = argparse.ArgumentParser(description="Evaluate ClarifyFlow extraction prompts.")
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Run against configured live AI providers instead of deterministic MockProvider fixtures.",
+    )
+    args = parser.parse_args()
+
+    live_manager: AIProviderManager | None = None
+    label = "mock"
+    if args.live:
+        from app.core.config import get_settings
+        from app.providers.dependencies import build_ai_provider_manager
+
+        settings = get_settings()
+        live_manager = build_ai_provider_manager(settings)
+        label = settings.ai_primary_provider
+
+    v1_report = asyncio.run(
+        evaluate_extraction_dataset(
+            use_v1_prompt=True, ai_manager=live_manager, provider_label=label
+        )
+    )
+    v2_report = asyncio.run(
+        evaluate_extraction_dataset(
+            use_v1_prompt=False, ai_manager=live_manager, provider_label=label
+        )
+    )
     print(
         json.dumps(
             {

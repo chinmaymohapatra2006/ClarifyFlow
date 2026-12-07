@@ -23,7 +23,7 @@ import { ExtractionResultsPanel } from "../extraction/ExtractionResultsPanel";
 import { useRequirementExtraction } from "../extraction/useRequirementExtraction";
 import { WorkflowProgressBar } from "../workflow/WorkflowProgressBar";
 import { useWorkflowStatus } from "../workflow/useWorkflowStatus";
-import type { WorkflowNextAction, WorkspaceTabId } from "../../types/contracts";
+import type { WorkflowNextAction, WorkflowStageId, WorkspaceTabId } from "../../types/contracts";
 import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -210,10 +210,24 @@ export function ProjectIntakeWorkspace({
     [draft.sources]
   );
 
+  const workflowState = useWorkflowStatus({
+    projectId: draft.project_id,
+    isBackendSynced: draft.isBackendSynced,
+    sourcesSignature,
+  });
+
+  const hasWorkflowStageData = (stageId: WorkflowStageId) =>
+    workflowState.workflow?.stages.some(
+      (stage) =>
+        stage.stage === stageId &&
+        (stage.item_count > 0 || stage.status === "completed" || stage.status === "stale")
+    ) ?? false;
+
   const extraction = useRequirementExtraction({
     projectId: draft.project_id,
     isBackendSynced: draft.isBackendSynced,
     sourcesSignature,
+    enabled: mainTab === "extract" || hasWorkflowStageData("extraction"),
   });
 
   const ambiguity = useAmbiguityAnalysis({
@@ -222,6 +236,7 @@ export function ProjectIntakeWorkspace({
     sourcesSignature,
     extractionResult: extraction.runResult,
     isExtractionStale: extraction.isStale,
+    enabled: mainTab === "ambiguity" || hasWorkflowStageData("analysis"),
   });
 
   const clarifications = useClarifications({
@@ -230,24 +245,29 @@ export function ProjectIntakeWorkspace({
     sourcesSignature,
     analysisResult: ambiguity.analysisResult,
     isAnalysisStale: ambiguity.isStale,
+    enabled:
+      mainTab === "clarifications" ||
+      hasWorkflowStageData("clarification_generation") ||
+      hasWorkflowStageData("clarification_responses"),
   });
 
   const reconciliation = useReconciliation({
     projectId: draft.project_id,
     isBackendSynced: draft.isBackendSynced,
     sourcesSignature,
+    enabled:
+      mainTab === "clarifications" ||
+      hasWorkflowStageData("clarification_responses"),
   });
 
   const projectBrief = useProjectBrief({
     projectId: draft.project_id,
     isBackendSynced: draft.isBackendSynced,
     sourcesSignature,
-  });
-
-  const workflowState = useWorkflowStatus({
-    projectId: draft.project_id,
-    isBackendSynced: draft.isBackendSynced,
-    sourcesSignature,
+    enabled:
+      mainTab === "brief" ||
+      hasWorkflowStageData("brief_generation") ||
+      hasWorkflowStageData("brief_review"),
   });
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);

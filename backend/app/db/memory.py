@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 
 from app.db.base import RepositoryConflictError, RepositoryNotFoundError
 from app.schemas.api_projects import ProjectSummaryResponse
-from app.schemas.contracts import ProjectBrief, SourceRecord
+from app.schemas.contracts import SourceRecord
 from app.schemas.enums import WorkflowStatus
 from app.schemas.project import Project
 
@@ -71,7 +71,11 @@ class InMemoryProjectRepository:
             return [deepcopy(item) for item in projects]
 
     async def list_project_summaries(
-        self, *, owner_id: str | None = None
+        self,
+        *,
+        owner_id: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
     ) -> list[ProjectSummaryResponse]:
         async with self._lock:
             projects = sorted(
@@ -79,6 +83,7 @@ class InMemoryProjectRepository:
                 key=lambda item: (item.updated_at, item.project_id),
                 reverse=True,
             )
+            sliced = projects[offset : offset + limit]
             return [
                 ProjectSummaryResponse(
                     project_id=proj.project_id,
@@ -93,7 +98,7 @@ class InMemoryProjectRepository:
                     created_at=proj.created_at,
                     updated_at=proj.updated_at,
                 )
-                for proj in projects
+                for proj in sliced
             ]
 
     async def update_project(
@@ -102,6 +107,7 @@ class InMemoryProjectRepository:
         *,
         owner_id: str | None = None,
         expected_revision: int | None = None,
+        include_sources: bool = True,
     ) -> Project:
         async with self._lock:
             existing = self._projects.get(project.project_id)
@@ -114,6 +120,8 @@ class InMemoryProjectRepository:
                 )
             stored = deepcopy(project)
             self._projects[stored.project_id] = stored
+            if not include_sources:
+                return deepcopy(stored.model_copy(update={"sources": []}))
             return deepcopy(stored)
 
     async def delete_project(self, project_id: str, *, owner_id: str | None = None) -> bool:
@@ -225,20 +233,6 @@ class InMemoryProjectRepository:
                 }
             )
             return True
-
-    async def save_sources(self, project_id: str, sources: list[SourceRecord]) -> None:
-        async with self._lock:
-            project = self._projects.get(project_id)
-            if project is None:
-                raise RepositoryNotFoundError(f"Project '{project_id}' not found.")
-            self._projects[project_id] = project.model_copy(update={"sources": deepcopy(sources)})
-
-    async def get_brief(self, project_id: str) -> ProjectBrief | None:
-        async with self._lock:
-            project = self._projects.get(project_id)
-            if project is None:
-                return None
-            return deepcopy(project.brief)
 
     async def clear(self) -> None:
         """Reset all in-memory records (used in isolated tests)."""

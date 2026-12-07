@@ -39,6 +39,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
   const revision = brief.revision ?? 1;
   const statusLabel = defaultStatusLabel(brief);
   const sections: BriefDocumentSection[] = [];
+  const sectionNotes = brief.section_notes ?? {};
 
   const addSection = (
     section_id: string,
@@ -47,12 +48,26 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     editable: boolean,
     blocks: BriefDocumentBlock[]
   ) => {
+    const rawNote =
+      sectionNotes[section_id] ?? (section_id === "project_overview" ? sectionNotes.overview : undefined);
+    const noteText = rawNote?.trim();
+    const enrichedBlocks: BriefDocumentBlock[] = noteText
+      ? [
+          ...blocks,
+          {
+            block_id: `blk-note-${section_id}`,
+            block_type: "paragraph",
+            text: `Section Note: ${noteText}`,
+            items: [],
+          },
+        ]
+      : blocks;
     sections.push({
       section_id,
       section_number,
       heading,
       editable,
-      blocks,
+      blocks: enrichedBlocks,
     });
   };
 
@@ -84,7 +99,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("overview", 2, "Project Overview", true, [
+  addSection("project_overview", 2, "Project Overview", true, [
     {
       block_id: "blk-overview",
       block_type: "paragraph",
@@ -119,7 +134,19 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("confirmed_deliverables", 5, "Client-Approved Deliverables", false, [
+  const approvedCount = (brief.confirmed_deliverables ?? []).length;
+  const preliminaryCount = (brief.preliminary_deliverables ?? []).length;
+  const pendingScopeCount = (brief.pending_scope ?? []).length;
+  addSection("project_scope", 5, "Supported Scope Summary", false, [
+    {
+      block_id: "blk-scope-summary",
+      block_type: "paragraph",
+      text: `${approvedCount} client-approved deliverable(s); ${preliminaryCount} supported deliverable(s) awaiting approval; ${pendingScopeCount} unclear or pending item(s).`,
+      items: [],
+    },
+  ]);
+
+  addSection("confirmed_deliverables", 6, "Client-Approved Deliverables", false, [
     {
       block_id: "blk-approved-deliverables",
       block_type: "deliverable_checklist",
@@ -139,7 +166,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("preliminary_deliverables", 6, "Supported Scope Awaiting Client Approval", false, [
+  addSection("preliminary_deliverables", 7, "Supported Scope Awaiting Client Approval", false, [
     {
       block_id: "blk-prelim-deliverables",
       block_type: "deliverable_checklist",
@@ -156,7 +183,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("functional_requirements", 7, "Functional Requirements", false, [
+  addSection("functional_requirements", 8, "Functional Requirements", false, [
     {
       block_id: "blk-func",
       block_type: "bullet_list",
@@ -176,7 +203,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("non_functional_requirements", 8, "Non-Functional & Quality Expectations", false, [
+  addSection("non_functional_requirements", 9, "Non-Functional & Quality Expectations", false, [
     {
       block_id: "blk-nfr",
       block_type: "bullet_list",
@@ -196,7 +223,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("technical_constraints", 9, "Technical, Platform & Budget Constraints", false, [
+  addSection("technical_constraints", 10, "Technical, Platform & Budget Constraints", false, [
     {
       block_id: "blk-constraints",
       block_type: "bullet_list",
@@ -216,7 +243,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("client_responsibilities", 10, "Client Responsibilities", false, [
+  addSection("client_responsibilities", 11, "Client Responsibilities", false, [
     {
       block_id: "blk-client-resp",
       block_type: "responsibility_list",
@@ -233,7 +260,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("developer_responsibilities", 11, "Developer Responsibilities", false, [
+  addSection("developer_responsibilities", 12, "Developer Responsibilities", false, [
     {
       block_id: "blk-dev-resp",
       block_type: "responsibility_list",
@@ -253,7 +280,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("timeline", 12, "Timeline & Milestones", true, [
+  addSection("timeline", 13, "Timeline & Milestones", true, [
     {
       block_id: "blk-timeline",
       block_type: "paragraph",
@@ -262,7 +289,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("explicit_exclusions", 13, "Explicit Exclusions (Out of Scope)", false, [
+  addSection("explicit_exclusions", 14, "Explicit Exclusions (Out of Scope)", false, [
     {
       block_id: "blk-exclusions",
       block_type: "bullet_list",
@@ -279,7 +306,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("tentative_future_scope", 14, "Tentative Ideas & Future Scope", false, [
+  addSection("tentative_future_scope", 15, "Tentative Ideas & Future Scope", false, [
     {
       block_id: "blk-tentative",
       block_type: "bullet_list",
@@ -296,7 +323,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     },
   ]);
 
-  addSection("pending_decisions", 15, "Pending Decisions & Clarification Questions", false, [
+  addSection("pending_decisions", 16, "Pending Decisions & Clarification Questions", false, [
     {
       block_id: "blk-pending",
       block_type: "decision_list",
@@ -314,7 +341,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
   ]);
 
   if ((brief.conflicts ?? []).length > 0) {
-    addSection("conflicts", 16, "Conflicts Requiring Resolution", false, [
+    addSection("conflicts", 17, "Conflicts Requiring Resolution", false, [
       {
         block_id: "blk-conflicts",
         block_type: "conflict_list",
@@ -333,7 +360,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
   }
 
   if ((brief.assumptions_and_proposals ?? []).length > 0) {
-    addSection("assumptions_and_proposals", 17, "Developer Proposals & Assumptions", false, [
+    addSection("assumptions_and_proposals", 18, "Developer Proposals & Assumptions", false, [
       {
         block_id: "blk-proposals",
         block_type: "bullet_list",
@@ -351,12 +378,29 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     ]);
   }
 
-  addSection("review_and_approval", 18, "Review & Approval Status", false, [
+  addSection("review_and_approval", 19, "Review & Approval Status", false, [
     {
       block_id: "blk-approval",
       block_type: "paragraph",
       text: `Internal Review: ${brief.review_status} · Client Approval: ${brief.approval_state}. Draft briefs never grant automatic client sign-off.`,
       items: [],
+    },
+  ]);
+
+  addSection("source_references", 20, "Relevant Source References", false, [
+    {
+      block_id: "blk-sources",
+      block_type: "bullet_list",
+      text: (brief.source_references ?? []).length > 0 ? null : "No source references recorded.",
+      items: (brief.source_references ?? []).map((srcRef) => ({
+        title: srcRef,
+        body: "",
+        status_label: null,
+        owner_label: null,
+        priority: null,
+        evidence_count: 0,
+        source_titles: [],
+      })),
     },
   ]);
 

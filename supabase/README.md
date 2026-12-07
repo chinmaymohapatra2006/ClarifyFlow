@@ -10,6 +10,7 @@ Apply migrations sequentially before enabling `STORAGE_BACKEND=supabase`:
 4. `migrations/0004_engine4_project_briefs.sql` — Creates Engine 4 `project_briefs` and `project_brief_revisions` with RLS and non-auto-approval check constraints.
 5. `migrations/0005_security_and_integrity_hardening.sql` — Revokes `anon` grants across domain tables, enforces `FORCE ROW LEVEL SECURITY`, sets `search_path = pg_catalog, public`, adds composite indexes, and prevents cross-project child record links.
 6. `migrations/0006_persistent_extraction_ambiguity_workflow.sql` — Persists Engine 1 `extraction_runs`, Engine 2 `ambiguity_runs`, and `workflow_run_ledger` in PostgreSQL under RLS so complete workflow state survives instance restarts.
+7. `migrations/0007_audit_remediation_integrity_and_rpcs.sql` — Promotes `op_id` as `workflow_run_ledger` primary key, enforces cross-project triggers on `reconciliation_runs` and `draft_requirement_revisions`, adds unique brief-version indexing, updates `mark_project_analysis_stale()`, and adds `SECURITY INVOKER` atomic RPCs (`update_brief_with_revision`, `update_question_and_decision_atomic`, `append_clarification_response_atomic`, `review_proposal_atomic`).
 
 ## Security Model
 

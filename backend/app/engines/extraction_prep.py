@@ -9,7 +9,7 @@ from app.prompts.base import sanitize_source_text
 from app.schemas.source import MEETING_NOTE_SOURCE_TYPES, SourceRecord
 from app.services.source_validation import validate_source_record
 
-MAX_EXTRACTION_INPUT_CHARS = 120_000
+MAX_EXTRACTION_INPUT_CHARS = 80_000
 
 
 def compute_source_fingerprint(sources: Sequence[SourceRecord]) -> str:
@@ -37,6 +37,8 @@ def collect_source_revisions(sources: Sequence[SourceRecord]) -> dict[str, int]:
 def prepare_extraction_sources(
     project_id: str,
     sources: Sequence[SourceRecord],
+    *,
+    max_input_chars: int = MAX_EXTRACTION_INPUT_CHARS,
 ) -> list[tuple[str, str]]:
     """Validate project sources and format them into delimited, provenance-preserving inputs.
 
@@ -49,12 +51,13 @@ def prepare_extraction_sources(
             status_code=422,
         )
 
+    budget = max_input_chars if max_input_chars > 0 else MAX_EXTRACTION_INPUT_CHARS
     total_chars = sum(len(src.content) for src in sources)
-    if total_chars > MAX_EXTRACTION_INPUT_CHARS:
+    if total_chars > budget:
         raise AppError(
             (
                 f"Combined source length ({total_chars} characters) exceeds the maximum "
-                f"extraction budget ({MAX_EXTRACTION_INPUT_CHARS} characters)."
+                f"extraction budget ({budget} characters)."
             ),
             code="EXTRACTION_INPUT_TOO_LARGE",
             status_code=422,

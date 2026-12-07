@@ -1,5 +1,6 @@
 """Dependency providers for the shared AIProviderManager."""
 
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
@@ -51,8 +52,64 @@ def build_ai_provider_manager(settings: Settings) -> AIProviderManager:
     )
 
 
+@lru_cache(maxsize=8)
+def _cached_ai_provider_manager(
+    environment: str,
+    ai_primary_provider: str,
+    ai_fallback_provider: str | None,
+    ai_enable_fallback: bool,
+    gemini_api_key: str | None,
+    gemini_model: str,
+    groq_api_key: str | None,
+    groq_model: str,
+    ai_request_timeout_seconds: float,
+    ai_max_retries: int,
+    ai_max_input_chars: int,
+    ai_max_input_messages: int,
+    ai_max_output_tokens: int,
+    ai_max_concurrent_requests: int,
+    ai_mock_mode: bool,
+) -> AIProviderManager:
+    """Cache AIProviderManager per settings signature so semaphore & telemetry persist."""
+    return build_ai_provider_manager(
+        Settings.model_construct(
+            environment=environment,
+            ai_primary_provider=ai_primary_provider,
+            ai_fallback_provider=ai_fallback_provider,
+            ai_enable_fallback=ai_enable_fallback,
+            gemini_api_key=gemini_api_key,
+            gemini_model=gemini_model,
+            groq_api_key=groq_api_key,
+            groq_model=groq_model,
+            ai_request_timeout_seconds=ai_request_timeout_seconds,
+            ai_max_retries=ai_max_retries,
+            ai_max_input_chars=ai_max_input_chars,
+            ai_max_input_messages=ai_max_input_messages,
+            ai_max_output_tokens=ai_max_output_tokens,
+            ai_max_concurrent_requests=ai_max_concurrent_requests,
+            ai_mock_mode=ai_mock_mode,
+        )
+    )
+
+
 def get_ai_provider_manager(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AIProviderManager:
-    """FastAPI dependency returning a configured AIProviderManager."""
-    return build_ai_provider_manager(settings)
+    """FastAPI dependency returning a shared, configured AIProviderManager."""
+    return _cached_ai_provider_manager(
+        settings.environment,
+        settings.ai_primary_provider,
+        settings.ai_fallback_provider,
+        settings.ai_enable_fallback,
+        settings.gemini_api_key,
+        settings.gemini_model,
+        settings.groq_api_key,
+        settings.groq_model,
+        settings.ai_request_timeout_seconds,
+        settings.ai_max_retries,
+        settings.ai_max_input_chars,
+        settings.ai_max_input_messages,
+        settings.ai_max_output_tokens,
+        settings.ai_max_concurrent_requests,
+        settings.ai_mock_mode,
+    )

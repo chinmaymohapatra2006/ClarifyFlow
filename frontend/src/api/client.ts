@@ -23,17 +23,34 @@ export class ApiClientError extends Error {
 }
 
 type AccessTokenProvider = () => string | null;
+type RefreshTokenProvider = () => Promise<string | null>;
 type UnauthorizedHandler = () => void;
 
 let accessTokenProvider: AccessTokenProvider = () => null;
+let refreshTokenProvider: RefreshTokenProvider | null = null;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
+let inFlightRefresh: Promise<string | null> | null = null;
 
 export function configureApiAuth(options: {
   getAccessToken: AccessTokenProvider;
+  refreshAccessToken?: RefreshTokenProvider;
   onUnauthorized?: UnauthorizedHandler;
 }): void {
   accessTokenProvider = options.getAccessToken;
+  refreshTokenProvider = options.refreshAccessToken ?? null;
   unauthorizedHandler = options.onUnauthorized ?? null;
+}
+
+async function refreshAccessTokenOnce(): Promise<string | null> {
+  if (!refreshTokenProvider) {
+    return null;
+  }
+  if (!inFlightRefresh) {
+    inFlightRefresh = refreshTokenProvider().finally(() => {
+      inFlightRefresh = null;
+    });
+  }
+  return await inFlightRefresh;
 }
 
 interface RequestOptions {
@@ -65,12 +82,24 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
+
+    if (response.status === 401 && refreshTokenProvider) {
+      const refreshedToken = await refreshAccessTokenOnce();
+      if (refreshedToken && refreshedToken !== token) {
+        response = await fetch(url, {
+          method,
+          headers: { ...headers, Authorization: `Bearer ${refreshedToken}` },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          signal: controller.signal,
+        });
+      }
+    }
 
     if (!response.ok) {
       let errorMessage = `Backend returned HTTP ${response.status}.`;

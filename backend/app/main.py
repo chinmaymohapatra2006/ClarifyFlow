@@ -1,6 +1,8 @@
 """FastAPI application initialization for ClarifyFlow backend."""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,11 +11,20 @@ from fastapi.responses import JSONResponse
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
+from app.core.http_clients import close_shared_async_clients
 from app.core.logging import configure_logging
 from app.core.rate_limit import RateLimitExceededError, SlidingWindowRateLimiter
 from app.core.security import SecurityHardeningMiddleware
 
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    try:
+        yield
+    finally:
+        await close_shared_async_clients()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
+        lifespan=_lifespan,
     )
 
     application.state.rate_limiter = SlidingWindowRateLimiter.from_settings(resolved_settings)

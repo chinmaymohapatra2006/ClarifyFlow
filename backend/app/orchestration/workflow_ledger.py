@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
 from copy import deepcopy
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -26,6 +27,7 @@ from app.schemas.workflow import (
 )
 
 MAX_LEDGER_RECORDS_PER_PROJECT = 30
+_MAX_COMPLETED_OPS = 5000
 
 
 def validate_stage_transition(
@@ -50,7 +52,7 @@ class InMemoryWorkflowLedger:
         self._lock = asyncio.Lock()
         self._runs: dict[tuple[str, str], list[WorkflowRunRecord]] = {}
         self._active: dict[tuple[str, str], tuple[WorkflowStageId, str, str, datetime]] = {}
-        self._completed_ops: set[str] = set()
+        self._completed_ops: OrderedDict[str, None] = OrderedDict()
 
     async def try_start_operation(
         self,
@@ -120,8 +122,11 @@ class InMemoryWorkflowLedger:
             if active is not None and active[2] == op_id:
                 self._active.pop(key, None)
             if op_id in self._completed_ops:
+                self._completed_ops.move_to_end(op_id)
                 return
-            self._completed_ops.add(op_id)
+            self._completed_ops[op_id] = None
+            while len(self._completed_ops) > _MAX_COMPLETED_OPS:
+                self._completed_ops.popitem(last=False)
 
             bucket = self._runs.get(key, [])
             now = datetime.now(UTC)
