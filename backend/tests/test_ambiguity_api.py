@@ -422,9 +422,11 @@ def test_section_32_3_source_clothing_ecommerce_end_to_end_api_flow(client: Test
     assert body["conflicts"][0]["is_possible_revision"] is True
     assert body["conflicts"][0]["conflicting_dimension"] == "page_count"
     assert all(a["approval_state"] == "not_approved" for a in body["assessments"])
-    titles_joined = " ".join(
-        m["title"].lower() for m in body["missing_decisions"]
-    ) + " " + " ".join(a["title"].lower() for a in body["assessments"])
+    titles_joined = (
+        " ".join(m["title"].lower() for m in body["missing_decisions"])
+        + " "
+        + " ".join(a["title"].lower() for a in body["assessments"])
+    )
     for forbidden in ("login", "tracking", "inventory", "reviews", "stripe", "razorpay"):
         assert forbidden not in titles_joined
 

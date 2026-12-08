@@ -61,9 +61,7 @@ def _src(sid: str, stype: SourceType) -> Engine1SourceSnapshot:
         source_id=sid,
         source_type=stype,
         evidence_origin=(
-            EvidenceOrigin.FREELANCER_MEETING_NOTES
-            if is_meeting
-            else EvidenceOrigin.CLIENT_DIRECT
+            EvidenceOrigin.FREELANCER_MEETING_NOTES if is_meeting else EvidenceOrigin.CLIENT_DIRECT
         ),
         client_confirmation=ClientConfirmationState.UNVERIFIED,
         entered_by="freelancer",
@@ -89,9 +87,7 @@ def _cand(
         SourceType.VIRTUAL_MEETING_NOTES,
         SourceType.IN_PERSON_MEETING_NOTES,
     }
-    origin = (
-        EvidenceOrigin.FREELANCER_MEETING_NOTES if is_meeting else EvidenceOrigin.CLIENT_DIRECT
-    )
+    origin = EvidenceOrigin.FREELANCER_MEETING_NOTES if is_meeting else EvidenceOrigin.CLIENT_DIRECT
     return Engine2HandoffCandidate(
         candidate_id=cid,
         project_id=pid,

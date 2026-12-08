@@ -197,9 +197,7 @@ class WorkflowService:
             or ext_matches_fp
         )
         intake_status: WorkflowStageStatus = (
-            "completed"
-            if intake_completed
-            else ("ready" if intake_valid else "not_started")
+            "completed" if intake_completed else ("ready" if intake_valid else "not_started")
         )
         intake_actions: list[WorkflowNextAction] = []
         if not intake_valid:
@@ -578,15 +576,9 @@ class WorkflowService:
                 brief_stale_reasons.append("Upstream extraction or analysis changed/is stale.")
             elif latest_brief.source_fingerprint != current_fp or latest_brief.is_stale:
                 brief_stale_reasons.append("Sources changed after brief generation.")
-            elif (
-                latest_ext is not None
-                and latest_brief.extraction_run_id != latest_ext.run_id
-            ):
+            elif latest_ext is not None and latest_brief.extraction_run_id != latest_ext.run_id:
                 brief_stale_reasons.append("New requirement extraction run available.")
-            elif (
-                latest_amb is not None
-                and latest_brief.analysis_run_id != latest_amb.analysis_id
-            ):
+            elif latest_amb is not None and latest_brief.analysis_run_id != latest_amb.analysis_id:
                 brief_stale_reasons.append("New ambiguity analysis run available.")
             elif (
                 clar_valid
@@ -603,10 +595,7 @@ class WorkflowService:
                 for p in proposals
             ):
                 brief_stale_reasons.append("Applied reconciliation update available.")
-            elif (
-                latest_clar is not None
-                and latest_clar.updated_at > latest_brief.generated_at
-            ):
+            elif latest_clar is not None and latest_clar.updated_at > latest_brief.generated_at:
                 brief_stale_reasons.append("New clarification responses recorded after brief.")
             else:
                 brief_valid = True
@@ -661,11 +650,7 @@ class WorkflowService:
                     endpoint=f"/api/projects/{project_id}/briefs/generate",
                     method="POST",
                     requires_ai=False,
-                    is_recommended=(
-                        brief_status == "stale"
-                        or clar_valid
-                        or zero_issues_outcome
-                    ),
+                    is_recommended=(brief_status == "stale" or clar_valid or zero_issues_outcome),
                 )
             )
 
@@ -805,10 +790,11 @@ class WorkflowService:
             return "extraction"
         if by_id["analysis"].status in {"ready", "failed", "stale", "blocked"}:
             return "analysis"
-        if (
-            not zero_issues_outcome
-            and by_id["clarification_generation"].status in {"ready", "failed", "stale"}
-        ):
+        if not zero_issues_outcome and by_id["clarification_generation"].status in {
+            "ready",
+            "failed",
+            "stale",
+        }:
             return "clarification_generation"
         if by_id["brief_generation"].status in {"ready", "failed", "stale"}:
             return "brief_generation"

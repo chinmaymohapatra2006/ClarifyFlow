@@ -107,9 +107,7 @@ def evaluate_contextual_ambiguity(
     if cand.scope_type == ScopeType.EXPLICIT_EXCLUSION:
         return ContextualAmbiguitySignal(
             force_classification=RequirementClassification.CONFIRMED,
-            notes=[
-                "Explicitly excluded from project scope; keep out of required deliverables."
-            ],
+            notes=["Explicitly excluded from project scope; keep out of required deliverables."],
             requires_human_review=requires_review,
         )
 
@@ -177,15 +175,11 @@ def evaluate_contextual_ambiguity(
             vague_terms.extend(perf_hits)
             is_vague = True
             force_cls = RequirementClassification.UNCLEAR
-            notes.append(
-                f"Quality expectation ({', '.join(perf_hits)}) has no measurable target."
-            )
+            notes.append(f"Quality expectation ({', '.join(perf_hits)}) has no measurable target.")
 
     # 6. Timeline / budget / incomplete date ambiguity
     if cand.extraction_category == ExtractionCategory.TIMELINE:
-        time_hits = [
-            t for t in VAGUE_TIMELINE_TERMS if re.search(rf"\b{re.escape(t)}\b", lowered)
-        ]
+        time_hits = [t for t in VAGUE_TIMELINE_TERMS if re.search(rf"\b{re.escape(t)}\b", lowered)]
         if time_hits:
             vague_terms.extend(time_hits)
             is_vague = True

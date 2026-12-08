@@ -346,12 +346,8 @@ def test_section43_response_tests_a_through_e_and_safe_draft_application(
 
     # Human accept for working draft -> updates ONLY page req, preserves original & payments
     before_list = client.get(f"/api/projects/{pid}/reconciliation-proposals").json()
-    before_reqs = {
-        d["requirement_id"]: d for d in before_list["working_draft_requirements"]
-    }
-    pay_req_id = next(
-        rid for rid, d in before_reqs.items() if "payment" in d["title"].lower()
-    )
+    before_reqs = {d["requirement_id"]: d for d in before_list["working_draft_requirements"]}
+    pay_req_id = next(rid for rid, d in before_reqs.items() if "payment" in d["title"].lower())
 
     acc_res = client.post(
         f"/api/projects/{pid}/reconciliation-proposals/{prop_pages['proposal_id']}/review",
@@ -368,18 +364,17 @@ def test_section43_response_tests_a_through_e_and_safe_draft_application(
     assert acc_data["proposal"]["approval_state"] == "not_approved"
     assert acc_data["updated_requirement"]["revision"] == 2
     assert acc_data["updated_requirement"]["approval_state"] == "not_approved"
-    assert acc_data["revision_entry"]["previous_description"] == before_reqs[
-        acc_data["updated_requirement"]["requirement_id"]
-    ]["draft_description"]
+    assert (
+        acc_data["revision_entry"]["previous_description"]
+        == before_reqs[acc_data["updated_requirement"]["requirement_id"]]["draft_description"]
+    )
 
     # Unrelated requirement (payments) stays completely untouched; original sources preserved
     after_list = client.get(f"/api/projects/{pid}/reconciliation-proposals").json()
-    after_reqs = {
-        d["requirement_id"]: d for d in after_list["working_draft_requirements"]
-    }
-    assert after_reqs[pay_req_id]["draft_description"] == before_reqs[pay_req_id][
-        "draft_description"
-    ]
+    after_reqs = {d["requirement_id"]: d for d in after_list["working_draft_requirements"]}
+    assert (
+        after_reqs[pay_req_id]["draft_description"] == before_reqs[pay_req_id]["draft_description"]
+    )
     assert after_reqs[pay_req_id]["revision"] == 1
     assert len(client.get(f"/api/projects/{pid}/sources").json()) == 3
 
@@ -427,9 +422,7 @@ def test_cross_user_isolation_and_gemini_to_groq_reconciliation_fallback() -> No
     app.dependency_overrides[get_extraction_run_store] = lambda: ext_store
     app.dependency_overrides[get_ambiguity_run_store] = lambda: amb_store
     app.dependency_overrides[get_clarification_store] = lambda: clr_store
-    app.dependency_overrides[get_clarification_flight_coordinator] = (
-        ClarificationFlightCoordinator
-    )
+    app.dependency_overrides[get_clarification_flight_coordinator] = ClarificationFlightCoordinator
     app.dependency_overrides[get_reconciliation_store] = lambda: rec_store
     app.dependency_overrides[get_in_memory_reconciliation_store] = lambda: rec_store
     app.dependency_overrides[get_reconciliation_flight_coordinator] = (
@@ -525,13 +518,9 @@ def test_cross_user_isolation_and_gemini_to_groq_reconciliation_fallback() -> No
 
     # Switch to Bob -> 404 across all reconciliation routes
     active_user = AuthenticatedUser(user_id="bob", email="bob@example.com")
-    assert (
-        client.post(f"/api/projects/{pid}/clarifications/{qid}/reconcile").status_code == 404
-    )
+    assert client.post(f"/api/projects/{pid}/clarifications/{qid}/reconcile").status_code == 404
     assert client.get(f"/api/projects/{pid}/reconciliation-proposals").status_code == 404
-    assert (
-        client.get(f"/api/projects/{pid}/reconciliation-proposals/{prop_id}").status_code == 404
-    )
+    assert client.get(f"/api/projects/{pid}/reconciliation-proposals/{prop_id}").status_code == 404
     assert (
         client.post(
             f"/api/projects/{pid}/reconciliation-proposals/{prop_id}/review",

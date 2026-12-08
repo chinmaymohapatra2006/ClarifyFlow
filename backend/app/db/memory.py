@@ -42,9 +42,7 @@ class InMemoryProjectRepository:
     async def create_project(self, project: Project) -> Project:
         async with self._lock:
             if project.project_id in self._projects:
-                raise RepositoryConflictError(
-                    f"Project '{project.project_id}' already exists."
-                )
+                raise RepositoryConflictError(f"Project '{project.project_id}' already exists.")
             source_ids = [src.source_id for src in project.sources]
             if len(source_ids) != len(set(source_ids)):
                 raise RepositoryConflictError("Duplicate source IDs within project creation batch.")
@@ -52,9 +50,7 @@ class InMemoryProjectRepository:
             self._projects[stored.project_id] = stored
             return deepcopy(stored)
 
-    async def get_project(
-        self, project_id: str, *, owner_id: str | None = None
-    ) -> Project | None:
+    async def get_project(self, project_id: str, *, owner_id: str | None = None) -> Project | None:
         async with self._lock:
             project = self._projects.get(project_id)
             if project is None or not self._is_owned_by(project, owner_id):

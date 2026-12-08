@@ -28,9 +28,7 @@ class SourceRecord(BaseModel):
     title: str | None = Field(default=None)
     content: str = Field(..., min_length=1)
     entered_by: str = Field(..., min_length=1)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     evidence_origin: EvidenceOrigin = Field(default=EvidenceOrigin.CLIENT_DIRECT)
     source_date: datetime | None = Field(default=None)
     created_at: datetime

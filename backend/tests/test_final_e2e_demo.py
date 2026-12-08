@@ -163,9 +163,7 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
                         "extraction_category": "project_objective",
                         "scope_type": "positive_requirement",
                         "stated_actor": "developer",
-                        "evidence": [
-                            {"source_id": s1_id, "quoted_text": "browse products"}
-                        ],
+                        "evidence": [{"source_id": s1_id, "quoted_text": "browse products"}],
                         "is_potential_conflict": False,
                         "conflict_note": None,
                     },
@@ -175,9 +173,7 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
                         "extraction_category": "functional",
                         "scope_type": "positive_requirement",
                         "stated_actor": "developer",
-                        "evidence": [
-                            {"source_id": s1_id, "quoted_text": "search for clothing"}
-                        ],
+                        "evidence": [{"source_id": s1_id, "quoted_text": "search for clothing"}],
                         "is_potential_conflict": False,
                         "conflict_note": None,
                     },
@@ -187,9 +183,7 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
                         "extraction_category": "functional",
                         "scope_type": "positive_requirement",
                         "stated_actor": "developer",
-                        "evidence": [
-                            {"source_id": s1_id, "quoted_text": "make online payments"}
-                        ],
+                        "evidence": [{"source_id": s1_id, "quoted_text": "make online payments"}],
                         "is_potential_conflict": False,
                         "conflict_note": None,
                     },
@@ -199,9 +193,7 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
                         "extraction_category": "non_functional",
                         "scope_type": "positive_requirement",
                         "stated_actor": "developer",
-                        "evidence": [
-                            {"source_id": s1_id, "quoted_text": "work on mobile devices"}
-                        ],
+                        "evidence": [{"source_id": s1_id, "quoted_text": "work on mobile devices"}],
                         "is_potential_conflict": False,
                         "conflict_note": None,
                     },
@@ -266,9 +258,7 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
                         "extraction_category": "timeline",
                         "scope_type": "positive_requirement",
                         "stated_actor": "developer",
-                        "evidence": [
-                            {"source_id": s2_id, "quoted_text": "completed ASAP"}
-                        ],
+                        "evidence": [{"source_id": s2_id, "quoted_text": "completed ASAP"}],
                         "is_potential_conflict": False,
                         "conflict_note": None,
                     },
@@ -293,9 +283,7 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
                         "extraction_category": "functional",
                         "scope_type": "positive_requirement",
                         "stated_actor": "developer",
-                        "evidence": [
-                            {"source_id": s3_id, "quoted_text": "Include a contact form"}
-                        ],
+                        "evidence": [{"source_id": s3_id, "quoted_text": "Include a contact form"}],
                         "is_potential_conflict": False,
                         "conflict_note": None,
                     },
@@ -354,12 +342,8 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
     assert amb["summary"]["unclear_count"] >= 1
     assert amb["summary"]["missing_count"] >= 1
     assert amb["summary"]["conflict_count"] >= 1
-    assert any(
-        "payment" in m["title"].lower() for m in amb["missing_decisions"]
-    )
-    assert all(
-        "loyalty" not in m["title"].lower() for m in amb["missing_decisions"]
-    )
+    assert any("payment" in m["title"].lower() for m in amb["missing_decisions"])
+    assert all("loyalty" not in m["title"].lower() for m in amb["missing_decisions"])
 
     # 13-16: Run Engine 3, set Decision Ownership (developer_proposes), & record answer
     t3 = time.perf_counter()
@@ -420,9 +404,7 @@ def test_section66_clothing_ecommerce_complete_demo_acceptance() -> None:
     assert len(brief["preliminary_deliverables"]) >= 1
     assert any("loyalty" in ex["title"].lower() for ex in brief["explicit_exclusions"])
     assert any("coupon" in t["title"].lower() for t in brief["tentative_future_scope"])
-    assert any(
-        "photograph" in c["statement"].lower() for c in brief["client_responsibilities"]
-    )
+    assert any("photograph" in c["statement"].lower() for c in brief["client_responsibilities"])
     assert len(brief["unresolved_decisions"]) >= 1
 
     # 24-28: Edit permitted narrative, save, reload, & verify persistence + non-approval

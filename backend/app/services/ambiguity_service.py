@@ -113,9 +113,7 @@ class InMemoryAmbiguityRunStore:
         source_fingerprint: str,
     ) -> asyncio.Future[AmbiguityAnalysisResult]:
         key = (owner_id, project_id, extraction_run_id, source_fingerprint)
-        fut: asyncio.Future[AmbiguityAnalysisResult] = (
-            asyncio.get_running_loop().create_future()
-        )
+        fut: asyncio.Future[AmbiguityAnalysisResult] = asyncio.get_running_loop().create_future()
         fut.add_done_callback(_consume_unobserved_exception)
         self._in_flight[key] = fut
         return fut
@@ -149,9 +147,7 @@ def get_ambiguity_run_store(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
 ) -> AmbiguityRunStore:
     """Return memory or RLS-enforced Supabase ambiguity run store."""
-    if settings.storage_backend == "memory" or isinstance(
-        repository, InMemoryProjectRepository
-    ):
+    if settings.storage_backend == "memory" or isinstance(repository, InMemoryProjectRepository):
         return get_in_memory_ambiguity_run_store()
 
     if not settings.supabase_url or not settings.supabase_publishable_key:

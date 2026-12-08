@@ -153,9 +153,8 @@ def verify_ai_wording_fidelity(
         )
 
     # 6. Prevent AI from transferring client-owned material responsibilities to the developer
-    if (
-        deterministic_brief.client_responsibilities
-        and _DEV_TAKES_CLIENT_ASSET_RE.search(joined_candidate)
+    if deterministic_brief.client_responsibilities and _DEV_TAKES_CLIENT_ASSET_RE.search(
+        joined_candidate
     ):
         rejections.append(
             "Rejected AI wording transferring client asset responsibilities to developer."

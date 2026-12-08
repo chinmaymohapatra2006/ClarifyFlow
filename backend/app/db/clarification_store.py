@@ -33,13 +33,13 @@ MAX_CLARIFICATION_HISTORY_PER_PROJECT = 10
 class ClarificationStore(Protocol):
     """Persistence boundary for Engine 3 clarification runs, questions, decisions, responses."""
 
-    async def save_run(self, owner_id: str, run: ClarificationRunResult) -> ClarificationRunResult:
-        ...
+    async def save_run(
+        self, owner_id: str, run: ClarificationRunResult
+    ) -> ClarificationRunResult: ...
 
     async def get_latest_run(
         self, owner_id: str, project_id: str
-    ) -> ClarificationRunResult | None:
-        ...
+    ) -> ClarificationRunResult | None: ...
 
     async def update_question_and_decision(
         self,
@@ -50,8 +50,7 @@ class ClarificationStore(Protocol):
         question: ClarificationQuestion,
         decision: DecisionRecord,
         expected_updated_at: datetime | None = None,
-    ) -> None:
-        ...
+    ) -> None: ...
 
     async def append_response_and_update(
         self,
@@ -63,8 +62,7 @@ class ClarificationStore(Protocol):
         question: ClarificationQuestion,
         decision: DecisionRecord,
         expected_updated_at: datetime | None = None,
-    ) -> None:
-        ...
+    ) -> None: ...
 
 
 def _consume_unobserved_exception(fut: asyncio.Future[ClarificationRunResult]) -> None:
@@ -134,9 +132,7 @@ class InMemoryClarificationStore:
                 del history[:-MAX_CLARIFICATION_HISTORY_PER_PROJECT]
             return deepcopy(stored)
 
-    async def get_latest_run(
-        self, owner_id: str, project_id: str
-    ) -> ClarificationRunResult | None:
+    async def get_latest_run(self, owner_id: str, project_id: str) -> ClarificationRunResult | None:
         async with self._lock:
             history = self._runs.get((owner_id, project_id))
             if not history:
@@ -163,13 +159,8 @@ class InMemoryClarificationStore:
                     None,
                 )
                 if current_q is None:
-                    raise RepositoryNotFoundError(
-                        f"Question '{question.question_id}' not found."
-                    )
-                if (
-                    expected_updated_at is not None
-                    and current_q.updated_at != expected_updated_at
-                ):
+                    raise RepositoryNotFoundError(f"Question '{question.question_id}' not found.")
+                if expected_updated_at is not None and current_q.updated_at != expected_updated_at:
                     raise RepositoryConflictError(
                         f"Question '{question.question_id}' was modified concurrently."
                     )
@@ -194,9 +185,7 @@ class InMemoryClarificationStore:
                     }
                 )
                 return
-            raise RepositoryNotFoundError(
-                f"Clarification run '{clarification_run_id}' not found."
-            )
+            raise RepositoryNotFoundError(f"Clarification run '{clarification_run_id}' not found.")
 
     async def append_response_and_update(
         self,
@@ -219,13 +208,8 @@ class InMemoryClarificationStore:
                     None,
                 )
                 if current_q is None:
-                    raise RepositoryNotFoundError(
-                        f"Question '{question.question_id}' not found."
-                    )
-                if (
-                    expected_updated_at is not None
-                    and current_q.updated_at != expected_updated_at
-                ):
+                    raise RepositoryNotFoundError(f"Question '{question.question_id}' not found.")
+                if expected_updated_at is not None and current_q.updated_at != expected_updated_at:
                     raise RepositoryConflictError(
                         f"Question '{question.question_id}' was modified concurrently."
                     )
@@ -251,9 +235,7 @@ class InMemoryClarificationStore:
                     }
                 )
                 return
-            raise RepositoryNotFoundError(
-                f"Clarification run '{clarification_run_id}' not found."
-            )
+            raise RepositoryNotFoundError(f"Clarification run '{clarification_run_id}' not found.")
 
     async def clear(self) -> None:
         async with self._lock:
@@ -508,9 +490,7 @@ class SupabaseClarificationStore:
             logger.warning("Supabase save clarification run network error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
 
-    async def get_latest_run(
-        self, owner_id: str, project_id: str
-    ) -> ClarificationRunResult | None:
+    async def get_latest_run(self, owner_id: str, project_id: str) -> ClarificationRunResult | None:
         try:
             async with self._client() as client:
                 r_res = await client.get(

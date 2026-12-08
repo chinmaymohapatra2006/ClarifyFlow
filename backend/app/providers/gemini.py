@@ -122,9 +122,7 @@ class GeminiProvider:
                     base_url=_GEMINI_BASE_URL,
                     timeout_seconds=timeout,
                 )
-                response = await client.post(
-                    endpoint, headers=headers, json=body, timeout=timeout
-                )
+                response = await client.post(endpoint, headers=headers, json=body, timeout=timeout)
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(
                 "Gemini request timed out.",
@@ -170,9 +168,7 @@ class GeminiProvider:
             )
 
         parts = (first.get("content") or {}).get("parts") or []
-        raw_text = "".join(
-            str(part.get("text", "")) for part in parts if isinstance(part, dict)
-        )
+        raw_text = "".join(str(part.get("text", "")) for part in parts if isinstance(part, dict))
         validated = parse_and_validate_json(raw_text, response_model, provider=self.kind.value)
 
         usage_meta = payload.get("usageMetadata") or {}

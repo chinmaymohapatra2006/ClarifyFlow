@@ -395,8 +395,8 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
       items: (brief.source_references ?? []).map((srcRef) => ({
         title: srcRef,
         body: "",
-        status_label: null,
-        owner_label: null,
+        status_label: "",
+        owner_label: "N/A",
         priority: null,
         evidence_count: 0,
         source_titles: [],

@@ -77,8 +77,7 @@ def _infer_missing_issue_type(title: str, reason: str, is_conditional: bool) -> 
     if any(w in lowered for w in ("provider", "gateway", "authentication", "library", "stack")):
         return "implementation_choice"
     if any(
-        w in lowered
-        for w in ("content", "photos", "images", "client responsibility", "who pays")
+        w in lowered for w in ("content", "photos", "images", "client responsibility", "who pays")
     ):
         return "client_responsibility"
     if any(w in lowered for w in ("deadline", "date", "timeline", "schedule")):
@@ -206,9 +205,7 @@ def validate_and_finalize_ambiguity_result(
         elif ambiguity_notes:
             reason = ambiguity_notes[0]
         else:
-            reason = (
-                f"Requirement '{cand.title}' is clearly stated and backed by source evidence."
-            )
+            reason = f"Requirement '{cand.title}' is clearly stated and backed by source evidence."
 
         priority, priority_reason = compute_assessment_priority_with_reason(
             cand, classification=final_cls, has_conflict=has_conflict
@@ -263,9 +260,7 @@ def validate_and_finalize_ambiguity_result(
     )
     missing_issues: list[MissingDecisionIssue] = []
 
-    conflicting_excluded_ids = {
-        rid for rid, cids in conflict_ids_by_req.items() if cids
-    }
+    conflicting_excluded_ids = {rid for rid, cids in conflict_ids_by_req.items() if cids}
     non_conflicting_exclusions = [
         f"{c.title} {c.description}"
         for c in handoff.candidates

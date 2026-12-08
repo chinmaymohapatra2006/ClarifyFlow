@@ -163,9 +163,7 @@ class InMemoryReconciliationStore:
                     return deepcopy(item)
             return None
 
-    async def list_proposals(
-        self, owner_id: str, project_id: str
-    ) -> list[ReconciliationProposal]:
+    async def list_proposals(self, owner_id: str, project_id: str) -> list[ReconciliationProposal]:
         async with self._lock:
             items = self._proposals.get((owner_id, project_id), [])
             return [deepcopy(p) for p in items]
@@ -532,9 +530,7 @@ class SupabaseReconciliationStore:
             logger.warning("Supabase get reconciliation run error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
 
-    async def list_proposals(
-        self, owner_id: str, project_id: str
-    ) -> list[ReconciliationProposal]:
+    async def list_proposals(self, owner_id: str, project_id: str) -> list[ReconciliationProposal]:
         try:
             async with self._client() as client:
                 res = await client.get(

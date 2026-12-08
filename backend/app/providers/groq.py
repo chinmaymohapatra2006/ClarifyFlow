@@ -100,10 +100,7 @@ class GroqProvider:
 
         messages: list[dict[str, str]] = [
             {"role": "system", "content": request.system_instructions},
-            *[
-                {"role": "user", "content": msg.content}
-                for msg in request.input_messages
-            ],
+            *[{"role": "user", "content": msg.content} for msg in request.input_messages],
         ]
 
         body: dict[str, Any] = {
