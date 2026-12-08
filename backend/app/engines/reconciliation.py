@@ -225,9 +225,7 @@ class ReconciliationEngine:
                 "response_count": str(len(payload.target_responses)),
             },
         )
-        ai_result = await self._provider.execute_structured(
-            ai_request, LLMReconciliationResponse
-        )
+        ai_result = await self._provider.execute_structured(ai_request, LLMReconciliationResponse)
 
         rec_run_id = f"rec_{uuid4().hex[:12]}"
         interpretation, proposals, warnings, rejected = finalize_reconciliation_outputs(

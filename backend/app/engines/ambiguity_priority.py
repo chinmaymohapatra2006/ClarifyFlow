@@ -41,10 +41,13 @@ def compute_assessment_priority_with_reason(
         )
 
     lowered = f"{cand.title} {cand.description}".lower()
-    if any(
-        w in lowered
-        for w in ("modern", "premium", "simple", "minimal", "aesthetic", "clean look")
-    ) and cand.extraction_category != ExtractionCategory.PROJECT_OBJECTIVE:
+    if (
+        any(
+            w in lowered
+            for w in ("modern", "premium", "simple", "minimal", "aesthetic", "clean look")
+        )
+        and cand.extraction_category != ExtractionCategory.PROJECT_OBJECTIVE
+    ):
         return (
             PriorityLevel.PREFERENCE,
             "Subjective visual preference does not block preliminary scope planning.",
@@ -133,9 +136,7 @@ def normalize_missing_priority_and_ownership(
         final_owner = requested_owner
         final_dev_recommend = developer_can_recommend
         approach = (
-            "developer_recommendation_possible"
-            if final_dev_recommend
-            else "client_must_choose"
+            "developer_recommendation_possible" if final_dev_recommend else "client_must_choose"
         )
 
     if has_conflict_dependency:
@@ -148,16 +149,12 @@ def normalize_missing_priority_and_ownership(
         )
 
     if requested_priority == PriorityLevel.BLOCKING:
-        p_reason = (
-            "Critical platform, data, or dependency choice required before scoping."
-        )
+        p_reason = "Critical platform, data, or dependency choice required before scoping."
     elif requested_priority == PriorityLevel.IMPORTANT:
         p_reason = (
             "Needed before final implementation planning, though preliminary scoping can note it."
         )
     else:
-        p_reason = (
-            "Optional preference that does not block initial requirements discovery."
-        )
+        p_reason = "Optional preference that does not block initial requirements discovery."
 
     return requested_priority, p_reason, final_owner, final_dev_recommend, approach

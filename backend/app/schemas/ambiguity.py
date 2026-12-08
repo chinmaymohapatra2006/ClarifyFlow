@@ -169,9 +169,7 @@ class MissingDecisionIssue(BaseModel):
     approval_state: ApprovalState = Field(default=ApprovalState.NOT_APPROVED)
     suggested_decision_owner: DecisionOwner = Field(default=DecisionOwner.UNASSIGNED)
     developer_can_recommend: bool = False
-    recommended_clarification_approach: ClarificationApproach = Field(
-        default="client_must_choose"
-    )
+    recommended_clarification_approach: ClarificationApproach = Field(default="client_must_choose")
 
     @model_validator(mode="after")
     def enforce_no_fabricated_evidence(self) -> MissingDecisionIssue:
@@ -272,9 +270,7 @@ class Engine3UnresolvedIssue(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
     scope_type: ScopeType | None = None
     existing_decision_owner: DecisionOwner = Field(default=DecisionOwner.UNASSIGNED)
-    recommended_clarification_approach: ClarificationApproach = Field(
-        default="client_must_choose"
-    )
+    recommended_clarification_approach: ClarificationApproach = Field(default="client_must_choose")
     can_defer: bool = True
     can_exclude: bool = False
     review_status: ReviewStatus = Field(default=ReviewStatus.PENDING_REVIEW)

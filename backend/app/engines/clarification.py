@@ -319,9 +319,7 @@ class ClarificationIntelligenceEngine:
             )
 
         issues_by_id = {issue.issue_id: issue for issue in active_issues}
-        messages = _format_handoff_for_clarification(
-            handoff, active_issues, payload.max_questions
-        )
+        messages = _format_handoff_for_clarification(handoff, active_issues, payload.max_questions)
         ai_request = self._prompt_template.build_request(
             messages,
             context_metadata={
@@ -332,9 +330,7 @@ class ClarificationIntelligenceEngine:
             },
         )
 
-        ai_result = await self._provider.execute_structured(
-            ai_request, LLMClarificationResponse
-        )
+        ai_result = await self._provider.execute_structured(ai_request, LLMClarificationResponse)
 
         drafts: list[CandidateClarificationDraft] = []
         rejected: list[str] = []

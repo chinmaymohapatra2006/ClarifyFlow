@@ -64,9 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     @application.exception_handler(RateLimitExceededError)
-    async def rate_limit_handler(
-        _request: Request, exc: RateLimitExceededError
-    ) -> JSONResponse:
+    async def rate_limit_handler(_request: Request, exc: RateLimitExceededError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
             headers={

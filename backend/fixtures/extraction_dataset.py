@@ -68,9 +68,7 @@ def _src(
         content=content,
         entered_by="freelancer",
         evidence_origin=(
-            EvidenceOrigin.FREELANCER_MEETING_NOTES
-            if is_meeting
-            else EvidenceOrigin.CLIENT_DIRECT
+            EvidenceOrigin.FREELANCER_MEETING_NOTES if is_meeting else EvidenceOrigin.CLIENT_DIRECT
         ),
         client_confirmation=ClientConfirmationState.UNVERIFIED,
         created_at=TS,

@@ -113,9 +113,7 @@ class InMemoryBriefStore:
             bucket = self._briefs.get((owner_id, project_id), [])
             return [deepcopy(b) for b in reversed(bucket)]
 
-    async def get_brief(
-        self, owner_id: str, project_id: str, brief_id: str
-    ) -> ProjectBrief | None:
+    async def get_brief(self, owner_id: str, project_id: str, brief_id: str) -> ProjectBrief | None:
         async with self._lock:
             for item in self._briefs.get((owner_id, project_id), []):
                 if item.brief_id == brief_id:
@@ -139,9 +137,7 @@ class InMemoryBriefStore:
                 None,
             )
             if idx is None:
-                raise RepositoryNotFoundError(
-                    f"Project brief '{brief.brief_id}' was not found."
-                )
+                raise RepositoryNotFoundError(f"Project brief '{brief.brief_id}' was not found.")
 
             existing = bucket[idx]
             if existing.revision != expected_revision:
@@ -307,9 +303,7 @@ class SupabaseBriefStore:
             logger.warning("Supabase list briefs error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
 
-    async def get_brief(
-        self, owner_id: str, project_id: str, brief_id: str
-    ) -> ProjectBrief | None:
+    async def get_brief(self, owner_id: str, project_id: str, brief_id: str) -> ProjectBrief | None:
         try:
             async with self._client() as client:
                 res = await client.get(
@@ -397,9 +391,7 @@ class SupabaseBriefStore:
                         raise RepositoryNotFoundError(
                             f"Project brief '{next_brief.brief_id}' was not found."
                         )
-                    raise RepositoryConflictError(
-                        "Brief changed concurrently. Refresh and retry."
-                    )
+                    raise RepositoryConflictError("Brief changed concurrently. Refresh and retry.")
 
                 return self._row_to_brief(rows[0])
         except httpx.HTTPError as exc:

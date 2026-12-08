@@ -267,10 +267,7 @@ async def list_projects(
     limit: int = Query(default=100, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> ProjectListResponse:
-    if (
-        settings.storage_backend == "memory"
-        and settings.environment not in {"development", "test"}
-    ):
+    if settings.storage_backend == "memory" and settings.environment not in {"development", "test"}:
         raise AppError(
             "Unauthenticated project listing is disabled outside local development.",
             code="LISTING_DISABLED",
@@ -278,9 +275,7 @@ async def list_projects(
         )
 
     storage_mode = (
-        "supabase_postgresql"
-        if settings.storage_backend == "supabase"
-        else "in_memory_development"
+        "supabase_postgresql" if settings.storage_backend == "supabase" else "in_memory_development"
     )
     return await service.list_projects(
         owner_id=current_user.user_id,
@@ -324,9 +319,7 @@ async def update_project(
     service: Annotated[ProjectService, Depends(get_project_service)],
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> ProjectResponse:
-    return await service.update_project(
-        project_id, payload, owner_id=current_user.user_id
-    )
+    return await service.update_project(project_id, payload, owner_id=current_user.user_id)
 
 
 @router.delete(
@@ -365,9 +358,7 @@ async def add_source(
     service: Annotated[ProjectService, Depends(get_project_service)],
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> SourceResponse:
-    return await service.add_source(
-        project_id, payload, owner_id=current_user.user_id
-    )
+    return await service.add_source(project_id, payload, owner_id=current_user.user_id)
 
 
 @router.get(
@@ -426,9 +417,7 @@ async def delete_source(
     service: Annotated[ProjectService, Depends(get_project_service)],
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> Response:
-    await service.delete_source(
-        project_id, source_id, owner_id=current_user.user_id
-    )
+    await service.delete_source(project_id, source_id, owner_id=current_user.user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -618,9 +607,7 @@ async def get_clarification_question(
     service: Annotated[ClarificationService, Depends(get_clarification_service)],
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> ClarificationQuestionDetailResponse:
-    return await service.get_question_detail(
-        project_id, question_id, owner_id=current_user.user_id
-    )
+    return await service.get_question_detail(project_id, question_id, owner_id=current_user.user_id)
 
 
 @router.patch(
@@ -865,9 +852,7 @@ async def update_project_brief(
     service: Annotated[BriefService, Depends(get_brief_service)],
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> ProjectBrief:
-    return await service.update_brief(
-        project_id, brief_id, payload, owner_id=current_user.user_id
-    )
+    return await service.update_brief(project_id, brief_id, payload, owner_id=current_user.user_id)
 
 
 @router.get(

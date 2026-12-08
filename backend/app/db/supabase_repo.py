@@ -130,9 +130,7 @@ class SupabaseProjectRepository:
         self._raise_for_postgrest_error(response)
         return Project.model_validate(response.json())
 
-    async def get_project(
-        self, project_id: str, *, owner_id: str | None = None
-    ) -> Project | None:
+    async def get_project(self, project_id: str, *, owner_id: str | None = None) -> Project | None:
         try:
             async with self._client() as client:
                 proj_res = await client.get(

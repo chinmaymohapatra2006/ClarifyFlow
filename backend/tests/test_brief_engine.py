@@ -351,8 +351,7 @@ def test_deterministic_engine_handles_ai_provider_failure_cleanly() -> None:
         )
         assert fallback_out.brief.ai_wording_used is False
         assert any(
-            "deterministic wording retained" in w.lower()
-            for w in fallback_out.brief.warnings
+            "deterministic wording retained" in w.lower() for w in fallback_out.brief.warnings
         )
 
     asyncio.run(verify())

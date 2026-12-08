@@ -358,9 +358,8 @@ def detect_conflicts(
                 and b.extraction_category == ExtractionCategory.PLATFORM
             ):
                 ta_low, tb_low = ta_full.lower(), tb_full.lower()
-                if (
-                    ("android only" in ta_low and "ios only" in tb_low)
-                    or ("ios only" in ta_low and "android only" in tb_low)
+                if ("android only" in ta_low and "ios only" in tb_low) or (
+                    "ios only" in ta_low and "android only" in tb_low
                 ):
                     if pair_key not in seen_pairs:
                         seen_pairs.add(pair_key)

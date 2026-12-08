@@ -226,10 +226,7 @@ def audit_candidate_semantics(
             )
 
     # 3b. Non-Latin / mixed-script source guard for human review
-    if any(
-        ch.isalpha() and ord(ch) > 127
-        for ch in (" ".join(local_clauses) or combined_sources)
-    ):
+    if any(ch.isalpha() and ord(ch) > 127 for ch in (" ".join(local_clauses) or combined_sources)):
         needs_review = True
         warnings.append(
             "Supporting source contains non-Latin or mixed-script text; verify "

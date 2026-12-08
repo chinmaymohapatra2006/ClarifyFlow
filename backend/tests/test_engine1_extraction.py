@@ -57,9 +57,7 @@ def _make_source(
         content=content,
         entered_by="freelancer",
         evidence_origin=(
-            EvidenceOrigin.FREELANCER_MEETING_NOTES
-            if is_meeting
-            else EvidenceOrigin.CLIENT_DIRECT
+            EvidenceOrigin.FREELANCER_MEETING_NOTES if is_meeting else EvidenceOrigin.CLIENT_DIRECT
         ),
         client_confirmation=ClientConfirmationState.UNVERIFIED,
         revision=rev,
@@ -638,9 +636,7 @@ def test_repeated_quotes_unicode_emoji_hindi_offsets_and_handoff() -> None:
     amb_input = AmbiguityInput(project_id="PROJ-1", extraction_handoff=handoff)
     assert amb_input.extraction_handoff is not None
     assert amb_input.extraction_handoff.snapshot.prompt_version == "extract-v2"
-    assert amb_input.extraction_handoff.candidates[0].source_origins == [
-        src.evidence_origin
-    ]
+    assert amb_input.extraction_handoff.candidates[0].source_origins == [src.evidence_origin]
 
 
 def test_auto_conflict_linking_and_possible_duplicate_flagging() -> None:

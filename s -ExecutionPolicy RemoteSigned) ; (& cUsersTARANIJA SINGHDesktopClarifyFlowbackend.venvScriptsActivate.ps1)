@@ -1,0 +1,86 @@
+warning: in the working copy of 'backend/app/core/auth.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/db/base.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/db/memory.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/db/supabase_repo.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/db/workflow_stores.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/main.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/orchestration/workflow_ledger.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/providers/dependencies.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/providers/gemini.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/providers/groq.py', LF will be replaced by CRLF the next time Git touches it
+ backend/app/api/routes/projects.py               | 29 [32m++++[m[31m----------[m
+ backend/app/core/auth.py                         |  4 [32m+[m[31m-[m
+ backend/app/core/exceptions.py                   |  1 [32m+[m
+ backend/app/core/rate_limit.py                   |  6 [32m+[m[31m--[m
+ backend/app/core/security.py                     |  4 [32m+[m[31m-[m
+ backend/app/db/base.py                           |  4 [32m+[m[31m-[m
+ backend/app/db/brief_store.py                    | 16 [32m++[m[31m------[m
+ backend/app/db/clarification_store.py            | 48 [32m+++++++[m[31m-----------------[m
+ backend/app/db/memory.py                         |  8 [32m+[m[31m---[m
+ backend/app/db/reconciliation_store.py           |  8 [32m+[m[31m---[m
+ backend/app/db/supabase_repo.py                  |  4 [32m+[m[31m-[m
+ backend/app/db/workflow_stores.py                | 24 [32m+++[m[31m---------[m
+ backend/app/engines/ambiguity.py                 |  4 [32m+[m[31m-[m
+ backend/app/engines/ambiguity_checklists.py      | 15 [32m++[m[31m------[m
+ backend/app/engines/ambiguity_conflicts.py       |  5 [32m+[m[31m--[m
+ backend/app/engines/ambiguity_priority.py        | 23 [32m+++++[m[31m-------[m
+ backend/app/engines/ambiguity_rules.py           | 12 [32m++[m[31m----[m
+ backend/app/engines/ambiguity_verify.py          | 11 [32m++[m[31m----[m
+ backend/app/engines/brief_document.py            |  4 [32m+[m[31m-[m
+ backend/app/engines/brief_quality.py             | 12 [32m++[m[31m----[m
+ backend/app/engines/brief_rules.py               | 15 [32m++[m[31m------[m
+ backend/app/engines/brief_templates.py           |  3 [32m+[m[31m-[m
+ backend/app/engines/brief_versioning.py          | 18 [32m++++[m[31m-----[m
+ backend/app/engines/brief_wording.py             |  5 [32m+[m[31m--[m
+ backend/app/engines/clarification.py             |  8 [32m+[m[31m---[m
+ backend/app/engines/clarification_dedup.py       |  9 [32m+[m[31m----[m
+ backend/app/engines/extraction_dedup.py          |  4 [32m+[m[31m-[m
+ backend/app/engines/extraction_semantic.py       |  5 [32m+[m[31m--[m
+ backend/app/engines/extraction_verify.py         |  4 [32m+[m[31m-[m
+ backend/app/engines/reconciliation.py            |  4 [32m+[m[31m-[m
+ backend/app/engines/reconciliation_rules.py      |  8 [32m+[m[31m---[m
+ backend/app/engines/reconciliation_verify.py     |  4 [32m+[m[31m-[m
+ backend/app/main.py                              |  4 [32m+[m[31m-[m
+ backend/app/orchestration/workflow_ledger.py     | 16 [32m++[m[31m------[m
+ backend/app/providers/base.py                    |  3 [32m+[m[31m-[m
+ backend/app/providers/dependencies.py            |  4 [32m+[m[31m-[m
+ backend/app/providers/gemini.py                  |  8 [32m+[m[31m---[m
+ backend/app/providers/groq.py                    |  5 [32m+[m[31m--[m
+ backend/app/providers/mock_demo_fixtures.py      | 15 [32m++++[m[31m----[m
+ backend/app/providers/structured_output.py       |  6 [32m+[m[31m--[m
+ backend/app/schemas/ambiguity.py                 |  8 [32m+[m[31m---[m
+ backend/app/schemas/api_projects.py              |  4 [32m+[m[31m-[m
+ backend/app/schemas/brief.py                     | 20 [32m+++[m[31m-------[m
+ backend/app/schemas/clarification.py             |  4 [32m+[m[31m-[m
+ backend/app/schemas/decision.py                  | 12 [32m++[m[31m----[m
+ backend/app/schemas/reconciliation.py            | 12 [32m++[m[31m----[m
+ backend/app/schemas/source.py                    |  4 [32m+[m[31m-[m
+ backend/app/services/ambiguity_service.py        |  8 [32m+[m[31m---[m
+ backend/app/services/brief_service.py            |  4 [32m+[m[31m-[m
+ backend/app/services/clarification_service.py    | 11 [32m+[m[31m-----[m
+ backend/app/services/extraction_service.py       | 23 [32m+++[m[31m---------[m
+ backend/app/services/project_service.py          | 24 [32m+++[m[31m---------[m
+ backend/app/services/workflow_service.py         | 34 [32m+++++[m[31m------------[m
+ backend/fixtures/ambiguity_dataset.py            |  8 [32m+[m[31m---[m
+ backend/fixtures/ambiguity_eval.py               |  4 [32m+[m[31m-[m
+ backend/fixtures/brief_dataset.py                | 16 [32m++[m[31m------[m
+ backend/fixtures/brief_eval.py                   |  8 [32m+[m[31m---[m
+ backend/fixtures/extraction_dataset.py           |  4 [32m+[m[31m-[m
+ backend/fixtures/extraction_eval.py              |  5 [32m++[m[31m-[m
+ backend/fixtures/reconciliation_dataset.py       |  8 [32m++[m[31m--[m
+ backend/scripts/preflight_check.py               |  4 [32m+[m[31m-[m
+ backend/tests/test_ai_fallback_and_safety.py     |  2 [32m+[m[31m-[m
+ backend/tests/test_ai_infrastructure.py          | 10 [32m++[m[31m---[m
+ backend/tests/test_ambiguity_api.py              |  8 [32m++[m[31m--[m
+ backend/tests/test_audit_remediation.py          |  3 [32m+[m[31m-[m
+ backend/tests/test_brief_api.py                  | 11 [32m++[m[31m----[m
+ backend/tests/test_brief_engine.py               |  3 [32m+[m[31m-[m
+ backend/tests/test_engine1_extraction.py         |  8 [32m+[m[31m---[m
+ backend/tests/test_final_e2e_demo.py             | 36 [32m+++++[m[31m-------------[m
+ backend/tests/test_persistent_workflow_stores.py |  4 [32m+[m[31m-[m
+ backend/tests/test_projects_api.py               |  4 [32m+[m[31m-[m
+ backend/tests/test_reconciliation_api.py         | 37 [32m+++++++[m[31m-----------[m
+ backend/tests/test_security_hardening.py         |  3 [32m+[m[31m-[m
+ backend/tests/test_workflow_orchestration.py     |  4 [32m+[m[31m-[m
+ frontend/src/features/briefs/briefRenderers.ts   |  4 [32m+[m[31m-[m
+ 75 files changed, 221 insertions(+), 531 deletions(-)

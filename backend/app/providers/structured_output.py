@@ -143,11 +143,7 @@ def to_groq_strict_json_schema(response_model: type[BaseModel]) -> dict[str, Any
         if not isinstance(node, dict):
             return node
 
-        cleaned = {
-            k: v
-            for k, v in node.items()
-            if k not in {"$schema", "title", "default"}
-        }
+        cleaned = {k: v for k, v in node.items() if k not in {"$schema", "title", "default"}}
 
         if cleaned.get("type") == "object":
             props = cleaned.get("properties")

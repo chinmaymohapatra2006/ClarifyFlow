@@ -59,9 +59,7 @@ def evaluate_brief_quality(
 
     exclusion_ids = {ex.requirement_id for ex in brief.explicit_exclusions}
     tentative_ids = {t.requirement_id for t in brief.tentative_future_scope}
-    conflict_req_ids = {
-        rid for c in brief.conflicts for rid in c.related_requirement_ids
-    }
+    conflict_req_ids = {rid for c in brief.conflicts for rid in c.related_requirement_ids}
     client_resp_req_ids = {
         r.related_requirement_id for r in brief.client_responsibilities if r.related_requirement_id
     }
@@ -101,9 +99,7 @@ def evaluate_brief_quality(
                 BriefQualityIssue(
                     code="MISSING_CLIENT_APPROVAL_EVIDENCE",
                     severity="blocking",
-                    message=(
-                        f"Deliverable '{deliv.title}' lacks verified client confirmation."
-                    ),
+                    message=(f"Deliverable '{deliv.title}' lacks verified client confirmation."),
                     section_key="deliverables_checklist",
                     related_record_ids=[rid],
                 )
@@ -206,9 +202,7 @@ def evaluate_brief_quality(
                 BriefQualityIssue(
                     code="CONFLICT_IN_APPROVED_DELIVERABLES",
                     severity="blocking",
-                    message=(
-                        f"Materially conflicted item '{deliv.title}' cannot be approved."
-                    ),
+                    message=(f"Materially conflicted item '{deliv.title}' cannot be approved."),
                     section_key="conflicts",
                     related_record_ids=[rid],
                 )

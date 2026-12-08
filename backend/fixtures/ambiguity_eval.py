@@ -280,9 +280,7 @@ async def evaluate_ambiguity_dataset(*, use_v1_prompt: bool = False) -> Ambiguit
         expected_conflicts_total=expected_conflicts_total,
         false_conflict_flags=false_conflict_flags,
         missed_contradictions=missed_contradictions,
-        conflict_precision=div(
-            true_conflicts_found, true_conflicts_found + false_conflict_flags
-        ),
+        conflict_precision=div(true_conflicts_found, true_conflicts_found + false_conflict_flags),
         conflict_recall=div(true_conflicts_found, expected_conflicts_total),
         priority_agreement=div(priority_matches, priority_checks),
         explanation_quality_rate=div(explanation_valid, explanation_total),

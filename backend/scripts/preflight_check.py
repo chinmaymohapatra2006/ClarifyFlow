@@ -126,9 +126,7 @@ def verify_live_environment() -> None:
     if any("localhost" in o or "127.0.0.1" in o for o in settings.cors_origins):
         missing.append("CORS_ORIGINS (contains localhost)")
     if missing:
-        raise RuntimeError(
-            "Production environment variables incomplete: " + ", ".join(missing)
-        )
+        raise RuntimeError("Production environment variables incomplete: " + ", ".join(missing))
 
 
 def main() -> int:

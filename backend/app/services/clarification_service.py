@@ -322,11 +322,7 @@ class ClarificationService:
             if matched_prev_q is None and q.related_issue_ids:
                 q_issues = set(q.related_issue_ids)
                 matched_prev_q = next(
-                    (
-                        pq
-                        for pq in previous_run.questions
-                        if q_issues & set(pq.related_issue_ids)
-                    ),
+                    (pq for pq in previous_run.questions if q_issues & set(pq.related_issue_ids)),
                     None,
                 )
             if matched_prev_q is None:
@@ -417,10 +413,7 @@ class ClarificationService:
             run.is_stale
             or run.source_fingerprint != current_fp
             or project.analysis_stale
-            or (
-                latest_analysis is not None
-                and latest_analysis.analysis_id != run.analysis_run_id
-            )
+            or (latest_analysis is not None and latest_analysis.analysis_id != run.analysis_run_id)
         ):
             return _mark_clarification_stale(
                 run,

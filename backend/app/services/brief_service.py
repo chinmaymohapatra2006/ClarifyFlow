@@ -459,9 +459,7 @@ class BriefService:
             storage_notice=self._storage_notice,
         )
 
-    async def get_brief(
-        self, project_id: str, brief_id: str, *, owner_id: str
-    ) -> ProjectBrief:
+    async def get_brief(self, project_id: str, brief_id: str, *, owner_id: str) -> ProjectBrief:
         """Load one specific saved brief version verifying project ownership & staleness."""
         listing = await self.list_briefs(project_id, owner_id=owner_id)
         found = next((b for b in listing.items if b.brief_id == brief_id), None)

@@ -445,9 +445,7 @@ def build_brief_evaluation_dataset() -> list[BriefEvalCase]:
             project_category="software_development",
             project_description="Internal reporting dashboard.",
             sources=[_src("S5", "Administrators need CSV export from the dashboard.")],
-            requirements=[
-                _req("R5", "CSV report export", "Export reports as CSV.", ev_ids=["E5"])
-            ],
+            requirements=[_req("R5", "CSV report export", "Export reports as CSV.", ev_ids=["E5"])],
             evidence=[_ev("E5", "R5", "S5", "CSV export")],
             expected_preliminary_deliverable_ids={"R5"},
         ),
@@ -889,9 +887,7 @@ def build_brief_evaluation_dataset() -> list[BriefEvalCase]:
             project_category="website_development",
             project_description="Online shop.",
             sources=[s_direct],
-            requirements=[
-                _req("R25", "Product catalog", "Browse items.", ev_ids=["E25"])
-            ],
+            requirements=[_req("R25", "Product catalog", "Browse items.", ev_ids=["E25"])],
             evidence=[_ev("E25", "R25", "SRC-1", "browse products")],
             use_ai_wording=True,
             llm_wording_fixture={
@@ -1146,9 +1142,7 @@ def build_brief_evaluation_dataset() -> list[BriefEvalCase]:
             is_holdout=False,
             project_category="software_development",
             project_description="Reporting module.",
-            sources=[
-                _src("S34", "Export audit logs.", conf=ClientConfirmationState.DISPUTED)
-            ],
+            sources=[_src("S34", "Export audit logs.", conf=ClientConfirmationState.DISPUTED)],
             requirements=[
                 _req(
                     "R34",
@@ -1365,9 +1359,7 @@ def build_brief_evaluation_dataset() -> list[BriefEvalCase]:
             is_holdout=True,
             project_category="business_website",
             project_description="Shop site.",
-            sources=[
-                _src("S39", "Website fast chahiye!! Coupons shayad baad mein lagayenge...")
-            ],
+            sources=[_src("S39", "Website fast chahiye!! Coupons shayad baad mein lagayenge...")],
             requirements=[
                 _req(
                     "R39-T",

@@ -64,9 +64,7 @@ class SecurityHardeningMiddleware:
                 (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'")
             )
         if self._environment in {"production", "staging"}:
-            headers.append(
-                (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
-            )
+            headers.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
         return headers
 
     async def _send_json_error(

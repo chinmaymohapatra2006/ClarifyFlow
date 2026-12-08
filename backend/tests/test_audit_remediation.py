@@ -1037,6 +1037,5 @@ def test_clothing_demo_excludes_loyalty_and_preserves_client_photo_clause() -> N
     assert brief.status_code == 200
     brief_body = brief.json()
     assert any(
-        "loyalty program" in item["title"].lower()
-        for item in brief_body["explicit_exclusions"]
+        "loyalty program" in item["title"].lower() for item in brief_body["explicit_exclusions"]
     )

@@ -27,9 +27,7 @@ from app.schemas.workflow import WorkflowRunRecord, WorkflowStageId
 
 logger = logging.getLogger(__name__)
 
-_SUPABASE_STORAGE_NOTICE = (
-    "Persisted in Supabase PostgreSQL with project-owner Row Level Security."
-)
+_SUPABASE_STORAGE_NOTICE = "Persisted in Supabase PostgreSQL with project-owner Row Level Security."
 _MAX_COORDINATOR_HISTORY = 5000
 
 
@@ -80,9 +78,7 @@ class _SharedFlightCoordinator:
     def register_stage_future(
         self, key: tuple[str, str, str, str, int, bool, bool]
     ) -> asyncio.Future[tuple[str | None, object]]:
-        fut: asyncio.Future[tuple[str | None, object]] = (
-            asyncio.get_running_loop().create_future()
-        )
+        fut: asyncio.Future[tuple[str | None, object]] = asyncio.get_running_loop().create_future()
         fut.add_done_callback(_consume_future_exc)
         self._stage_in_flight[key] = fut
         return fut
@@ -230,9 +226,7 @@ class SupabaseExtractionRunStore(_BaseSupabasePostgrestAdapter):
             logger.warning("Supabase save extraction run network error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
 
-    async def get_latest_run(
-        self, owner_id: str, project_id: str
-    ) -> ExtractionRunResult | None:
+    async def get_latest_run(self, owner_id: str, project_id: str) -> ExtractionRunResult | None:
         try:
             async with self._client() as client:
                 res = await client.get(
@@ -251,9 +245,7 @@ class SupabaseExtractionRunStore(_BaseSupabasePostgrestAdapter):
             logger.warning("Supabase get extraction run network error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
 
-    async def get_run_history(
-        self, owner_id: str, project_id: str
-    ) -> list[ExtractionRunResult]:
+    async def get_run_history(self, owner_id: str, project_id: str) -> list[ExtractionRunResult]:
         try:
             async with self._client() as client:
                 res = await client.get(
@@ -281,9 +273,7 @@ class SupabaseExtractionRunStore(_BaseSupabasePostgrestAdapter):
     ) -> asyncio.Future[ExtractionRunResult]:
         return self._coordinator.register_future(("e1", owner_id, project_id, source_fingerprint))
 
-    def clear_in_flight(
-        self, owner_id: str, project_id: str, source_fingerprint: str
-    ) -> None:
+    def clear_in_flight(self, owner_id: str, project_id: str, source_fingerprint: str) -> None:
         self._coordinator.clear_future(("e1", owner_id, project_id, source_fingerprint))
 
 
@@ -705,9 +695,7 @@ class SupabaseWorkflowLedger(_BaseSupabasePostgrestAdapter):
         async with self._coordinator._active_lock:
             return deepcopy(self._coordinator._active_ops.get((owner_id, project_id)))
 
-    async def get_recent_runs(
-        self, *, owner_id: str, project_id: str
-    ) -> list[WorkflowRunRecord]:
+    async def get_recent_runs(self, *, owner_id: str, project_id: str) -> list[WorkflowRunRecord]:
         try:
             async with self._client() as client:
                 res = await client.get(

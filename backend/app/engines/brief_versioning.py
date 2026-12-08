@@ -40,12 +40,14 @@ def compare_brief_versions(
     new_excl_text = "; ".join(e.title for e in new_brief.explicit_exclusions) or "None"
     add_diff("explicit_exclusions", "Explicit Exclusions", old_excl_text, new_excl_text)
 
-    old_prelim_text = "; ".join(
-        f"{d.title}: {d.description}" for d in old_brief.preliminary_deliverables
-    ) or "None"
-    new_prelim_text = "; ".join(
-        f"{d.title}: {d.description}" for d in new_brief.preliminary_deliverables
-    ) or "None"
+    old_prelim_text = (
+        "; ".join(f"{d.title}: {d.description}" for d in old_brief.preliminary_deliverables)
+        or "None"
+    )
+    new_prelim_text = (
+        "; ".join(f"{d.title}: {d.description}" for d in new_brief.preliminary_deliverables)
+        or "None"
+    )
     add_diff(
         "preliminary_scope",
         "Supported Scope Awaiting Approval",
@@ -92,9 +94,7 @@ def compare_brief_versions(
             ", ".join(sorted(new_app)) or "None",
         )
 
-    affected_manual = sorted(
-        d.section_key for d in section_diffs if d.manual_edit_affected
-    )
+    affected_manual = sorted(d.section_key for d in section_diffs if d.manual_edit_affected)
 
     summary_parts: list[str] = [
         f"Compared v{old_brief.version} with v{new_brief.version}: "

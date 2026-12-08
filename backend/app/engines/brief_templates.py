@@ -250,7 +250,6 @@ def build_template_sections(brief: ProjectBrief) -> tuple[str, str, list[BriefSe
 
     ordered = sorted(blocks, key=lambda b: (b.section_number, b.section_key))
     renumbered = [
-        block.model_copy(update={"section_number": idx + 1})
-        for idx, block in enumerate(ordered)
+        block.model_copy(update={"section_number": idx + 1}) for idx, block in enumerate(ordered)
     ]
     return template_id, BRIEF_TEMPLATE_VERSION, renumbered

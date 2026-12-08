@@ -645,9 +645,7 @@ def _synthesize_reconciliation(request: AIRequest) -> dict[str, Any]:
             "cross_question_matches": [],
             "proposed_changes": [],
             "suggested_decision_owner": "decision_deferred",
-            "warnings": [
-                "[OFFLINE MOCK DEMO MODE] Answer marked deferred by MockProvider."
-            ],
+            "warnings": ["[OFFLINE MOCK DEMO MODE] Answer marked deferred by MockProvider."],
         }
 
     if decision_option == "not_required":
@@ -688,8 +686,11 @@ def _synthesize_reconciliation(request: AIRequest) -> dict[str, Any]:
             ],
         }
 
-    is_partial = (not combined) or len(combined.split()) < 4 or "?" in combined or any(
-        tok in lower for tok in ("maybe", "not sure", "tbd", "later")
+    is_partial = (
+        (not combined)
+        or len(combined.split()) < 4
+        or "?" in combined
+        or any(tok in lower for tok in ("maybe", "not sure", "tbd", "later"))
     )
     completeness = "partial" if is_partial else "complete"
     owner = "developer_proposes" if decision_option == "developer_proposes" else "client_decides"
@@ -751,9 +752,7 @@ def _synthesize_brief_wording(request: AIRequest) -> dict[str, Any]:
     if not overview:
         overview = "Project scope summary derived strictly from recorded source evidence."
     objectives = [
-        str(obj).strip()
-        for obj in (payload.get("project_objectives") or [])
-        if str(obj).strip()
+        str(obj).strip() for obj in (payload.get("project_objectives") or []) if str(obj).strip()
     ]
     timeline = str(payload.get("timeline") or "Timeline to be confirmed.").strip()
 

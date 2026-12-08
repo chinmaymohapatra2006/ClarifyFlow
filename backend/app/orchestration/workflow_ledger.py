@@ -134,9 +134,7 @@ class InMemoryWorkflowLedger:
                 if item.stage == stage and not is_stale:
                     bucket[idx] = item.model_copy(update={"is_current": False})
                 if item.run_id == op_id:
-                    duration_ms = max(
-                        0, int((now - item.started_at).total_seconds() * 1000)
-                    )
+                    duration_ms = max(0, int((now - item.started_at).total_seconds() * 1000))
                     bucket[idx] = item.model_copy(
                         update={
                             "run_id": actual_run_id or op_id,
@@ -173,9 +171,7 @@ class InMemoryWorkflowLedger:
             now = datetime.now(UTC)
             for idx, item in enumerate(bucket):
                 if item.run_id == op_id:
-                    duration_ms = max(
-                        0, int((now - item.started_at).total_seconds() * 1000)
-                    )
+                    duration_ms = max(0, int((now - item.started_at).total_seconds() * 1000))
                     bucket[idx] = item.model_copy(
                         update={
                             "status": "failed",
@@ -261,9 +257,7 @@ class InMemoryWorkflowLedger:
         async with self._lock:
             return self._active.get((owner_id, project_id))
 
-    async def get_recent_runs(
-        self, *, owner_id: str, project_id: str
-    ) -> list[WorkflowRunRecord]:
+    async def get_recent_runs(self, *, owner_id: str, project_id: str) -> list[WorkflowRunRecord]:
         async with self._lock:
             bucket = self._runs.get((owner_id, project_id), [])
             return [deepcopy(item) for item in reversed(bucket)]
@@ -294,9 +288,7 @@ def get_workflow_ledger(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
 ) -> WorkflowLedger:
     """Return memory or RLS-enforced Supabase workflow execution ledger."""
-    if settings.storage_backend == "memory" or isinstance(
-        repository, InMemoryProjectRepository
-    ):
+    if settings.storage_backend == "memory" or isinstance(repository, InMemoryProjectRepository):
         return get_in_memory_workflow_ledger()
 
     if not settings.supabase_url or not settings.supabase_publishable_key:
