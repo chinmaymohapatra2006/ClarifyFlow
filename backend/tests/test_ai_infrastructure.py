@@ -30,6 +30,11 @@ from app.providers import (
     StructuredOutputValidationFailure,
     UnsupportedModelCapability,
 )
+from app.schemas.ambiguity import LLMAmbiguityAnalysisResponse
+from app.schemas.brief import LLMBriefWordingResponse
+from app.schemas.clarification import LLMClarificationResponse
+from app.schemas.extraction import LLMExtractionResponse
+from app.schemas.reconciliation import LLMReconciliationResponse
 from app.providers.structured_output import (
     parse_and_validate_json,
     to_gemini_response_schema,
@@ -295,3 +300,22 @@ def test_production_settings_reject_mock_mode() -> None:
             input_messages=[AIInputMessage(content="hello")],
             context_metadata={"api_key": "secret"},
         )
+
+
+def test_all_engine_schemas_compatible_with_gemini_and_groq() -> None:
+    gemini = GeminiProvider(api_key="test-key")
+    groq = GroqProvider(api_key="test-key")
+    schemas = (
+        LLMExtractionResponse,
+        LLMAmbiguityAnalysisResponse,
+        LLMClarificationResponse,
+        LLMReconciliationResponse,
+        LLMBriefWordingResponse,
+    )
+    for schema in schemas:
+        assert gemini.supports_schema(schema) is True
+        assert groq.supports_schema(schema) is True
+        gemini_schema = to_gemini_response_schema(schema)
+        groq_schema = to_groq_strict_json_schema(schema)
+        assert gemini_schema.get("type") == "OBJECT"
+        assert groq_schema.get("additionalProperties") is False

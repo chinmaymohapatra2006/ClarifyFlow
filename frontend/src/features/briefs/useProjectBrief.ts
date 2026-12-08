@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError } from "../../api/client";
 import {
   compareBriefVersions,
@@ -18,8 +18,11 @@ export function useProjectBrief(options: {
   projectId: string;
   isBackendSynced: boolean;
   sourcesSignature: string;
+  enabled?: boolean;
 }) {
-  const { projectId, isBackendSynced, sourcesSignature } = options;
+  const { projectId, isBackendSynced, sourcesSignature, enabled = true } = options;
+  const loadedKeyRef = useRef<string | null>(null);
+  const loadKey = `${projectId}:${sourcesSignature}`;
 
   const [briefList, setBriefList] = useState<BriefListResponse | null>(null);
   const [selectedBriefId, setSelectedBriefId] = useState<string | null>(null);
@@ -52,14 +55,27 @@ export function useProjectBrief(options: {
   }, [projectId, isBackendSynced]);
 
   useEffect(() => {
+    loadedKeyRef.current = null;
     setBriefList(null);
     setSelectedBriefId(null);
     setComparison(null);
     setError(null);
     setCompareError(null);
-    if (!isBackendSynced) return;
-    void refreshBriefs();
-  }, [projectId, isBackendSynced, sourcesSignature, refreshBriefs]);
+  }, [projectId, isBackendSynced, sourcesSignature]);
+
+  useEffect(() => {
+    if (!isBackendSynced || !enabled || loadedKeyRef.current === loadKey) return;
+    let active = true;
+    void (async () => {
+      await refreshBriefs();
+      if (active) {
+        loadedKeyRef.current = loadKey;
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isBackendSynced, enabled, loadKey, refreshBriefs]);
 
   const activeBrief: ProjectBrief | null =
     briefList?.items.find((b) => b.brief_id === selectedBriefId) ?? briefList?.latest_brief ?? null;

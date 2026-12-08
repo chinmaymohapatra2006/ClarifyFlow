@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Response, status
+from fastapi import APIRouter, Body, Depends, Query, Response, status
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
@@ -264,6 +264,8 @@ async def list_projects(
     service: Annotated[ProjectService, Depends(get_project_service)],
     settings: Annotated[Settings, Depends(get_settings)],
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    limit: int = Query(default=100, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> ProjectListResponse:
     if (
         settings.storage_backend == "memory"
@@ -283,6 +285,8 @@ async def list_projects(
     return await service.list_projects(
         owner_id=current_user.user_id,
         storage_mode=storage_mode,
+        limit=limit,
+        offset=offset,
     )
 
 

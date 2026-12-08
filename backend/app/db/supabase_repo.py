@@ -5,6 +5,7 @@ from typing import Any
 
 import httpx
 
+from app.core.http_clients import open_supabase_rest_client
 from app.db.base import (
     RepositoryConflictError,
     RepositoryNotFoundError,
@@ -12,7 +13,7 @@ from app.db.base import (
     raise_for_postgrest_error,
 )
 from app.schemas.api_projects import ProjectSummaryResponse
-from app.schemas.contracts import ProjectBrief, SourceRecord
+from app.schemas.contracts import SourceRecord
 from app.schemas.project import Project
 
 logger = logging.getLogger(__name__)
@@ -43,11 +44,11 @@ class SupabaseProjectRepository:
         self._timeout = timeout_seconds
         self._transport = transport
 
-    def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
-            base_url=self._rest_url,
+    def _client(self):  # type: ignore[no-untyped-def]
+        return open_supabase_rest_client(
+            rest_url=self._rest_url,
             headers=self._headers,
-            timeout=self._timeout,
+            timeout_seconds=self._timeout,
             transport=self._transport,
         )
 
@@ -172,7 +173,11 @@ class SupabaseProjectRepository:
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
 
     async def list_project_summaries(
-        self, *, owner_id: str | None = None
+        self,
+        *,
+        owner_id: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
     ) -> list[ProjectSummaryResponse]:
         try:
             async with self._client() as client:
@@ -180,7 +185,8 @@ class SupabaseProjectRepository:
                     "/projects",
                     params={
                         "order": "updated_at.desc",
-                        "limit": "100",
+                        "limit": str(limit),
+                        "offset": str(offset),
                         "select": (
                             "id,owner_id,title,description,category,workflow_status,"
                             "revision,analysis_stale,created_at,updated_at,"
@@ -223,6 +229,7 @@ class SupabaseProjectRepository:
         *,
         owner_id: str | None = None,
         expected_revision: int | None = None,
+        include_sources: bool = True,
     ) -> Project:
         params: dict[str, str] = {"id": f"eq.{project.project_id}", "select": "*"}
         if expected_revision is not None:
@@ -260,6 +267,9 @@ class SupabaseProjectRepository:
                             )
                     raise RepositoryNotFoundError(f"Project '{project.project_id}' not found.")
 
+                if not include_sources:
+                    return self._row_to_project(rows[0], sources=[])
+
                 src_res = await client.get(
                     "/project_sources",
                     params={
@@ -285,7 +295,7 @@ class SupabaseProjectRepository:
                 )
                 self._raise_for_postgrest_error(res)
                 if res.status_code == 204 or not res.content:
-                    return True
+                    return False
                 return len(res.json()) > 0
         except httpx.HTTPError as exc:
             logger.warning("Supabase delete_project network error: %s", type(exc).__name__)
@@ -420,14 +430,8 @@ class SupabaseProjectRepository:
                 )
                 self._raise_for_postgrest_error(res)
                 if res.status_code == 204 or not res.content:
-                    return True
+                    return False
                 return len(res.json()) > 0
         except httpx.HTTPError as exc:
             logger.warning("Supabase delete_source network error: %s", type(exc).__name__)
             raise RepositoryUnavailableError("Database service is unavailable.") from exc
-
-    async def save_sources(self, project_id: str, sources: list[SourceRecord]) -> None:
-        raise NotImplementedError("Use create_source/update_source in Supabase mode.")
-
-    async def get_brief(self, project_id: str) -> ProjectBrief | None:
-        return None

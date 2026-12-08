@@ -14,6 +14,7 @@ from fastapi import Depends
 
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import Settings, get_settings
+from app.core.http_clients import open_supabase_rest_client
 from app.db.base import (
     RepositoryConflictError,
     RepositoryNotFoundError,
@@ -305,11 +306,11 @@ class SupabaseReconciliationStore:
         self._timeout = timeout_seconds
         self._transport = transport
 
-    def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
-            base_url=self._rest_url,
+    def _client(self):  # type: ignore[no-untyped-def]
+        return open_supabase_rest_client(
+            rest_url=self._rest_url,
             headers=self._headers,
-            timeout=self._timeout,
+            timeout_seconds=self._timeout,
             transport=self._transport,
         )
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError } from "../../api/client";
 import {
   listReconciliationProposals,
@@ -16,8 +16,11 @@ export function useReconciliation(options: {
   projectId: string;
   isBackendSynced: boolean;
   sourcesSignature: string;
+  enabled?: boolean;
 }) {
-  const { projectId, isBackendSynced, sourcesSignature } = options;
+  const { projectId, isBackendSynced, sourcesSignature, enabled = true } = options;
+  const loadedKeyRef = useRef<string | null>(null);
+  const loadKey = `${projectId}:${sourcesSignature}`;
 
   const [reconcileState, setReconcileState] = useState<ReconciliationProposalsListResponse | null>(
     null
@@ -42,11 +45,24 @@ export function useReconciliation(options: {
   }, [projectId, isBackendSynced]);
 
   useEffect(() => {
+    loadedKeyRef.current = null;
     setReconcileState(null);
     setReconcileError(null);
-    if (!isBackendSynced) return;
-    void refreshProposals();
-  }, [projectId, isBackendSynced, sourcesSignature, refreshProposals]);
+  }, [projectId, isBackendSynced, sourcesSignature]);
+
+  useEffect(() => {
+    if (!isBackendSynced || !enabled || loadedKeyRef.current === loadKey) return;
+    let active = true;
+    void (async () => {
+      await refreshProposals();
+      if (active) {
+        loadedKeyRef.current = loadKey;
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isBackendSynced, enabled, loadKey, refreshProposals]);
 
   const reconcileQuestion = useCallback(
     async (

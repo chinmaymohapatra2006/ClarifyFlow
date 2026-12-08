@@ -110,6 +110,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     configureApiAuth({
       getAccessToken: () => sessionRef.current?.access_token ?? null,
+      refreshAccessToken: async () => {
+        const client = getSupabaseClient();
+        if (!client) {
+          return null;
+        }
+        try {
+          const { data, error } = await client.auth.refreshSession();
+          if (error || !data.session?.access_token) {
+            return null;
+          }
+          sessionRef.current = data.session;
+          setSession(data.session);
+          return data.session.access_token;
+        } catch {
+          return null;
+        }
+      },
       onUnauthorized: () => {
         if (authRequired) {
           try {

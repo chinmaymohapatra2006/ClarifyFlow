@@ -16,6 +16,7 @@ from app.db.base import ProjectRepository, RepositoryError, RepositoryUnavailabl
 from app.db.brief_store import BriefStore
 from app.db.clarification_store import ClarificationStore
 from app.db.reconciliation_store import ReconciliationStore
+from app.db.workflow_stores import get_shared_workflow_coordinator
 from app.engines.extraction_prep import compute_source_fingerprint
 from app.orchestration.workflow_ledger import (
     WorkflowLedger,
@@ -55,17 +56,6 @@ if TYPE_CHECKING:
     from app.services.extraction_service import ExtractionService
 
 logger = logging.getLogger(__name__)
-
-
-_STAGE_IN_FLIGHT: dict[
-    tuple[str, str, str, str, int, bool, bool],
-    asyncio.Future[tuple[str | None, object]],
-] = {}
-
-
-def _consume_stage_exc(fut: asyncio.Future[tuple[str | None, object]]) -> None:
-    if not fut.cancelled():
-        fut.exception()
 
 
 class WorkflowService:
@@ -151,18 +141,26 @@ class WorkflowService:
             )
 
         current_fp = compute_source_fingerprint(project.sources)
-        latest_ext = await self._extraction_run_store.get_latest_run(owner_id, project_id)
-        latest_amb = await self._ambiguity_run_store.get_latest_run(owner_id, project_id)
-        latest_clar = await self._clarification_store.get_latest_run(owner_id, project_id)
-        drafts = await self._reconciliation_store.list_working_drafts(owner_id, project_id)
-        proposals = await self._reconciliation_store.list_proposals(owner_id, project_id)
-        briefs = await self._brief_store.list_briefs(owner_id, project_id)
-        latest_brief = briefs[0] if briefs else None
-
-        active_op = await self._ledger.get_active_operation(
-            owner_id=owner_id, project_id=project_id
+        (
+            latest_ext,
+            latest_amb,
+            latest_clar,
+            drafts,
+            proposals,
+            briefs,
+            active_op,
+            recent_runs,
+        ) = await asyncio.gather(
+            self._extraction_run_store.get_latest_run(owner_id, project_id),
+            self._ambiguity_run_store.get_latest_run(owner_id, project_id),
+            self._clarification_store.get_latest_run(owner_id, project_id),
+            self._reconciliation_store.list_working_drafts(owner_id, project_id),
+            self._reconciliation_store.list_proposals(owner_id, project_id),
+            self._brief_store.list_briefs(owner_id, project_id),
+            self._ledger.get_active_operation(owner_id=owner_id, project_id=project_id),
+            self._ledger.get_recent_runs(owner_id=owner_id, project_id=project_id),
         )
-        recent_runs = await self._ledger.get_recent_runs(owner_id=owner_id, project_id=project_id)
+        latest_brief = briefs[0] if briefs else None
         active_stage = active_op[0] if active_op is not None else None
 
         # --- Stage 1: Intake ---
@@ -1007,18 +1005,12 @@ class WorkflowService:
             force_regenerate,
             use_ai_wording,
         )
-        existing_flight = _STAGE_IN_FLIGHT.get(flight_key)
-        if existing_flight is not None and existing_flight.done():
-            _STAGE_IN_FLIGHT.pop(flight_key, None)
-            existing_flight = None
+        coordinator = get_shared_workflow_coordinator()
+        existing_flight = coordinator.get_stage_future(flight_key)
         if existing_flight is not None:
             return await asyncio.shield(existing_flight)
 
-        owner_flight: asyncio.Future[tuple[str | None, object]] = (
-            asyncio.get_running_loop().create_future()
-        )
-        owner_flight.add_done_callback(_consume_stage_exc)
-        _STAGE_IN_FLIGHT[flight_key] = owner_flight
+        owner_flight = coordinator.register_stage_future(flight_key)
 
         op_id: str | None = None
         try:
@@ -1195,8 +1187,7 @@ class WorkflowService:
                 owner_flight.set_exception(err)
             raise err from exc
         finally:
-            if _STAGE_IN_FLIGHT.get(flight_key) is owner_flight:
-                _STAGE_IN_FLIGHT.pop(flight_key, None)
+            coordinator.clear_stage_future(flight_key, owner_flight)
 
     async def _sync_project_status(
         self,
@@ -1214,6 +1205,12 @@ class WorkflowService:
                     update={"workflow_status": next_status, "updated_at": datetime.now(UTC)}
                 ),
                 owner_id=owner_id,
+                include_sources=False,
             )
-        except RepositoryError:
-            pass
+        except RepositoryError as exc:
+            logger.warning(
+                "Unable to sync project workflow status project_id=%s status=%s: %s",
+                project_id,
+                next_status,
+                type(exc).__name__,
+            )

@@ -38,6 +38,30 @@ jobs:
       - name: Run non-secret production configuration preflight
         run: python scripts/preflight_check.py
 
+      - name: Verify .env.example contains no populated secret keys
+        run: |
+          python -c "
+          from pathlib import Path
+          import subprocess, sys
+          secret_suffixes = ('_KEY', '_SECRET', '_TOKEN')
+          for env_file in (Path('.env.example'), Path('../frontend/.env.example')):
+              if not env_file.exists():
+                  continue
+              for line in env_file.read_text(encoding='utf-8').splitlines():
+                  s = line.strip()
+                  if not s or s.startswith('#') or '=' not in s:
+                      continue
+                  k, v = s.split('=', 1)
+                  if (k.endswith(secret_suffixes) or 'DATABASE_URL' in k) and v.strip():
+                      print(f'ERROR: non-empty secret value in {env_file} for {k}')
+                      sys.exit(1)
+          files = subprocess.check_output(['git', '-C', '..', 'ls-files'], text=True).splitlines()
+          bad = [f for f in files if (Path(f).name == '.env' or (Path(f).name.startswith('.env.') and not Path(f).name.endswith('.example')))]
+          if bad:
+              print(f'ERROR: tracked env file detected: {bad}')
+              sys.exit(1)
+          "
+
   frontend:
     name: Frontend Typecheck, Lint, Tests, & Build Audit
     runs-on: ubuntu-latest

@@ -24,7 +24,8 @@ _EXCLUSION_CLAUSE_RE = re.compile(
     r"do not want|don't want|do not need|don't need|not required|not needed|"
     r"do not include|don't include|must not include|should not include|"
     r"exclude|excluding|without|never add|"
-    r"no\s+(?:native|customer|loyalty|login|account|payment|discount|mobile|admin)"
+    r"no\s+(?:native|customer|loyalty|login|account|payment|discount|mobile|admin)|"
+    r"nahi chahiye|nahin chahiye|mat daalo|mat add karo|band karo|hata do"
     r")\b",
     re.IGNORECASE,
 )
@@ -40,7 +41,8 @@ _TENTATIVE_PHRASE_RE = re.compile(
     r"maybe|might|could|possibly|optional|if possible|"
     r"if the budget allows|if budget allows|if budget permits|only if approved|"
     r"subject to confirmation|to be decided|decide later|not yet selected|"
-    r"not selected|not chosen|not decided|undecided|added later|(?<!no )later"
+    r"not selected|not chosen|not decided|undecided|added later|(?<!no )later|"
+    r"baad mein|baad me|shayad|abhi nahi|abhi nahin|dekh lenge|soch ke"
     r")\b",
     re.IGNORECASE,
 )
@@ -222,6 +224,17 @@ def audit_candidate_semantics(
                 "Responsibility wording uses ambiguous 'we'; verify whether client or "
                 "developer owns it."
             )
+
+    # 3b. Non-Latin / mixed-script source guard for human review
+    if any(
+        ch.isalpha() and ord(ch) > 127
+        for ch in (" ".join(local_clauses) or combined_sources)
+    ):
+        needs_review = True
+        warnings.append(
+            "Supporting source contains non-Latin or mixed-script text; verify "
+            "English requirement wording and scope manually."
+        )
 
     # 4. Overly broad multi-feature bundling hint
     if category == ExtractionCategory.FUNCTIONAL and (

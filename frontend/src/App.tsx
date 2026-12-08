@@ -2,14 +2,8 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./features/auth/AuthContext";
 import { ActiveProjectProvider } from "./features/project-intake/ActiveProjectContext";
-import { AmbiguityPage } from "./pages/AmbiguityPage";
-import { BriefPage } from "./pages/BriefPage";
-import { ClarificationsPage } from "./pages/ClarificationsPage";
 import { NewProjectPage } from "./pages/NewProjectPage";
-import { NotFoundPage } from "./pages/NotFoundPage";
 import { OverviewPage } from "./pages/OverviewPage";
-import { ProjectsPage } from "./pages/ProjectsPage";
-import { RequirementsPage } from "./pages/RequirementsPage";
 import { ToastProvider } from "./shared/components/ToastContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 
@@ -23,28 +17,42 @@ const LazyComponentShowcasePage = ComponentShowcaseModule
   ? lazy(() => ComponentShowcaseModule)
   : null;
 
+const LazyProjectsPage = lazy(() =>
+  import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage }))
+);
+const LazyRequirementsPage = lazy(() =>
+  import("./pages/RequirementsPage").then((m) => ({ default: m.RequirementsPage }))
+);
+const LazyAmbiguityPage = lazy(() =>
+  import("./pages/AmbiguityPage").then((m) => ({ default: m.AmbiguityPage }))
+);
+const LazyClarificationsPage = lazy(() =>
+  import("./pages/ClarificationsPage").then((m) => ({ default: m.ClarificationsPage }))
+);
+const LazyBriefPage = lazy(() =>
+  import("./pages/BriefPage").then((m) => ({ default: m.BriefPage }))
+);
+const LazyNotFoundPage = lazy(() =>
+  import("./pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
+);
+
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<OverviewPage />} />
-      <Route path="/projects" element={<ProjectsPage />} />
-      <Route path="/projects/new" element={<NewProjectPage />} />
-      <Route path="/requirements" element={<RequirementsPage />} />
-      <Route path="/ambiguity" element={<AmbiguityPage />} />
-      <Route path="/clarifications" element={<ClarificationsPage />} />
-      <Route path="/brief" element={<BriefPage />} />
-      {LazyComponentShowcasePage && (
-        <Route
-          path="/dev/components"
-          element={
-            <Suspense fallback={null}>
-              <LazyComponentShowcasePage />
-            </Suspense>
-          }
-        />
-      )}
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <Suspense fallback={null}>
+      <Routes>
+        <Route path="/" element={<OverviewPage />} />
+        <Route path="/projects" element={<LazyProjectsPage />} />
+        <Route path="/projects/new" element={<NewProjectPage />} />
+        <Route path="/requirements" element={<LazyRequirementsPage />} />
+        <Route path="/ambiguity" element={<LazyAmbiguityPage />} />
+        <Route path="/clarifications" element={<LazyClarificationsPage />} />
+        <Route path="/brief" element={<LazyBriefPage />} />
+        {LazyComponentShowcasePage && (
+          <Route path="/dev/components" element={<LazyComponentShowcasePage />} />
+        )}
+        <Route path="*" element={<LazyNotFoundPage />} />
+      </Routes>
+    </Suspense>
   );
 }
 

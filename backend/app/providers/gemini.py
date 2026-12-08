@@ -6,6 +6,7 @@ from typing import Any, TypeVar
 import httpx
 from pydantic import BaseModel
 
+from app.core.http_clients import get_shared_async_client
 from app.providers.base import AIProviderKind
 from app.providers.contracts import AIRequest, AIResult, TokenUsage
 from app.providers.errors import (
@@ -101,21 +102,28 @@ class GeminiProvider:
         }
 
         endpoint = f"/models/{self.model_id}:generateContent"
+        headers = {
+            "x-goog-api-key": self._api_key,
+            "Content-Type": "application/json",
+        }
         started = time.monotonic()
 
         try:
-            async with httpx.AsyncClient(
-                base_url=_GEMINI_BASE_URL,
-                timeout=timeout,
-                transport=self._transport,
-            ) as client:
+            if self._transport is not None:
+                async with httpx.AsyncClient(
+                    base_url=_GEMINI_BASE_URL,
+                    timeout=timeout,
+                    transport=self._transport,
+                ) as client:
+                    response = await client.post(endpoint, headers=headers, json=body)
+            else:
+                client = get_shared_async_client(
+                    "gemini",
+                    base_url=_GEMINI_BASE_URL,
+                    timeout_seconds=timeout,
+                )
                 response = await client.post(
-                    endpoint,
-                    headers={
-                        "x-goog-api-key": self._api_key,
-                        "Content-Type": "application/json",
-                    },
-                    json=body,
+                    endpoint, headers=headers, json=body, timeout=timeout
                 )
         except httpx.TimeoutException as exc:
             raise ProviderTimeout(
