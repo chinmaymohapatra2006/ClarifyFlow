@@ -49,6 +49,8 @@ export function AuthPanel() {
           });
         }
       }
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : "Unable to authenticate.");
     } finally {
       setSubmitting(false);
     }

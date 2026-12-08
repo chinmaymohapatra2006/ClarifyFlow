@@ -62,8 +62,16 @@ interface RequestOptions {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, signal, timeoutMs = 15000 } = options;
+  if (signal?.aborted) {
+    throw new ApiClientError("Request was cancelled.", { code: "aborted" });
+  }
+
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
 
   const abortFromCaller = () => controller.abort();
   signal?.addEventListener("abort", abortFromCaller, { once: true });
@@ -90,7 +98,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     });
 
     if (response.status === 401 && refreshTokenProvider) {
-      const refreshedToken = await refreshAccessTokenOnce();
+      let refreshedToken: string | null = null;
+      try {
+        refreshedToken = await refreshAccessTokenOnce();
+      } catch {
+        refreshedToken = null;
+      }
       if (refreshedToken && refreshedToken !== token) {
         response = await fetch(url, {
           method,
@@ -139,9 +152,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       throw error;
     }
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ApiClientError("Request timed out while contacting the backend.", {
-        code: "timeout",
-      });
+      if (timedOut) {
+        throw new ApiClientError("Request timed out while contacting the backend.", {
+          code: "timeout",
+        });
+      }
+      throw new ApiClientError("Request was cancelled.", { code: "aborted" });
     }
     throw new ApiClientError(
       "Unable to reach the backend service. Verify it is running and CORS/API URL are configured.",

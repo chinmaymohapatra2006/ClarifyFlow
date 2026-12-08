@@ -29,12 +29,21 @@ export function useReconciliation(options: {
   const [reviewingIds, setReviewingIds] = useState<Record<string, boolean>>({});
   const [reconcileError, setReconcileError] = useState<string | null>(null);
 
+  const reconcilingIdsRef = useRef<Set<string>>(new Set());
+  const reviewingIdsRef = useRef<Set<string>>(new Set());
+  const activeLoadKeyRef = useRef(loadKey);
+  activeLoadKeyRef.current = loadKey;
+
   const refreshProposals = useCallback(async () => {
     if (!isBackendSynced) return;
+    const expectedKey = loadKey;
     try {
       const data = await listReconciliationProposals(projectId);
+      if (activeLoadKeyRef.current !== expectedKey) return;
       setReconcileState(data);
+      setReconcileError(null);
     } catch (err) {
+      if (activeLoadKeyRef.current !== expectedKey) return;
       if (err instanceof ApiClientError && err.statusCode === 404) {
         return;
       }
@@ -42,7 +51,7 @@ export function useReconciliation(options: {
         err instanceof ApiClientError ? err.message : "Unable to load reconciliation proposals."
       );
     }
-  }, [projectId, isBackendSynced]);
+  }, [projectId, isBackendSynced, loadKey]);
 
   useEffect(() => {
     loadedKeyRef.current = null;
@@ -69,14 +78,18 @@ export function useReconciliation(options: {
       questionId: string,
       opts?: { response_id?: string; force_reconcile?: boolean }
     ): Promise<ReconciliationRunResult | null> => {
-      if (!isBackendSynced || reconcilingIds[questionId]) return null;
+      if (!isBackendSynced || reconcilingIdsRef.current.has(questionId)) return null;
+      const expectedKey = loadKey;
+      reconcilingIdsRef.current.add(questionId);
       setReconcilingIds((prev) => ({ ...prev, [questionId]: true }));
       setReconcileError(null);
       try {
         const res = await reconcileClarificationQuestion(projectId, questionId, opts);
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         await refreshProposals();
         return res;
       } catch (err) {
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         const msg =
           err instanceof ApiClientError
             ? err.message
@@ -84,10 +97,11 @@ export function useReconciliation(options: {
         setReconcileError(msg);
         throw new Error(msg);
       } finally {
+        reconcilingIdsRef.current.delete(questionId);
         setReconcilingIds((prev) => ({ ...prev, [questionId]: false }));
       }
     },
-    [projectId, isBackendSynced, reconcilingIds, refreshProposals]
+    [projectId, isBackendSynced, loadKey, refreshProposals]
   );
 
   const submitProposalReview = useCallback(
@@ -95,22 +109,30 @@ export function useReconciliation(options: {
       proposalId: string,
       payload: ProposalReviewRequest
     ): Promise<ProposalReviewResult | null> => {
-      if (!isBackendSynced || reviewingIds[proposalId]) return null;
+      if (!isBackendSynced || reviewingIdsRef.current.has(proposalId)) return null;
+      const expectedKey = loadKey;
+      reviewingIdsRef.current.add(proposalId);
       setReviewingIds((prev) => ({ ...prev, [proposalId]: true }));
       try {
         const res = await reviewReconciliationProposal(projectId, proposalId, payload);
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         setReconcileState((prev) => {
           if (!prev) return prev;
-          return {
-            ...prev,
-            proposals: prev.proposals.map((p) => (p.proposal_id === proposalId ? res.proposal : p)),
-            working_draft_requirements: res.updated_requirement
+          const nextDrafts = res.updated_requirement
+            ? prev.working_draft_requirements.some(
+                (d) => d.requirement_id === res.updated_requirement!.requirement_id
+              )
               ? prev.working_draft_requirements.map((d) =>
                   d.requirement_id === res.updated_requirement!.requirement_id
                     ? res.updated_requirement!
                     : d
                 )
-              : prev.working_draft_requirements,
+              : [...prev.working_draft_requirements, res.updated_requirement]
+            : prev.working_draft_requirements;
+          return {
+            ...prev,
+            proposals: prev.proposals.map((p) => (p.proposal_id === proposalId ? res.proposal : p)),
+            working_draft_requirements: nextDrafts,
             revision_history: res.revision_entry
               ? [...prev.revision_history, res.revision_entry]
               : prev.revision_history,
@@ -124,10 +146,11 @@ export function useReconciliation(options: {
             : "Failed to review proposal. Original requirements remain preserved.";
         throw new Error(msg);
       } finally {
+        reviewingIdsRef.current.delete(proposalId);
         setReviewingIds((prev) => ({ ...prev, [proposalId]: false }));
       }
     },
-    [projectId, isBackendSynced, reviewingIds]
+    [projectId, isBackendSynced, loadKey]
   );
 
   return {

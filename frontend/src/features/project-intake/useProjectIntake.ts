@@ -297,6 +297,17 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
 
   const inFlightRef = useRef(false);
   const loadedBackendProjectIdRef = useRef<string | null>(null);
+  const syncedMetadataRef = useRef<{ title: string; description: string; category: string } | null>(
+    null
+  );
+
+  const syncMetadataSnapshot = (project: Project) => {
+    syncedMetadataRef.current = {
+      title: project.title.trim(),
+      description: (project.description ?? "").trim(),
+      category: project.category,
+    };
+  };
 
   const refreshSessionProjects = useCallback(async () => {
     setSessionListLoading(true);
@@ -326,6 +337,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
         const loaded = await getProject(initialProjectId);
         if (active) {
           loadedBackendProjectIdRef.current = loaded.project_id;
+          syncMetadataSnapshot(loaded);
           dispatch({ type: "SYNC_FROM_BACKEND", project: loaded });
         }
       } catch (err) {
@@ -367,6 +379,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
         : await createProject(toProjectCreateRequest(state.draft));
 
       loadedBackendProjectIdRef.current = saved.project_id;
+      syncMetadataSnapshot(saved);
       dispatch({ type: "SYNC_FROM_BACKEND", project: saved });
       void refreshSessionProjects();
       return saved;
@@ -389,6 +402,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
     try {
       const project = await getProject(projectId);
       loadedBackendProjectIdRef.current = project.project_id;
+      syncMetadataSnapshot(project);
       dispatch({ type: "SYNC_FROM_BACKEND", project });
       return project;
     } catch (err) {
@@ -630,11 +644,33 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
       if (!state.draft.isBackendSynced) {
         const created = await createProject(toProjectCreateRequest(state.draft));
         loadedBackendProjectIdRef.current = created.project_id;
+        syncMetadataSnapshot(created);
         dispatch({ type: "SYNC_FROM_BACKEND", project: created });
         targetProjectId = created.project_id;
+      } else {
+        const currentMeta = {
+          title: state.draft.metadata.title.trim(),
+          description: state.draft.metadata.description.trim(),
+          category: state.draft.metadata.category,
+        };
+        const synced = syncedMetadataRef.current;
+        if (
+          synced &&
+          (synced.title !== currentMeta.title ||
+            synced.description !== currentMeta.description ||
+            synced.category !== currentMeta.category)
+        ) {
+          const updated = await updateProject(targetProjectId, {
+            ...currentMeta,
+            expected_revision: state.draft.revision,
+          });
+          syncMetadataSnapshot(updated);
+          dispatch({ type: "SYNC_FROM_BACKEND", project: updated });
+        }
       }
       const response = await completeProjectIntake(targetProjectId);
       loadedBackendProjectIdRef.current = response.project.project_id;
+      syncMetadataSnapshot(response.project);
       dispatch({ type: "SYNC_FROM_BACKEND", project: response.project });
       setIntakeResult(response);
       void refreshSessionProjects();
@@ -658,6 +694,7 @@ export function useProjectIntake(options?: { initialProjectId?: string | null })
 
   const resetDraft = useCallback(() => {
     loadedBackendProjectIdRef.current = null;
+    syncedMetadataRef.current = null;
     setApiError(null);
     setIntakeResult(null);
     dispatch({ type: "RESET_DRAFT", timestamp: new Date().toISOString() });

@@ -109,11 +109,12 @@ export function ReconciliationPanel({
     setErrorsById((prev) => ({ ...prev, [prop.proposal_id]: null }));
     setSuccessById((prev) => ({ ...prev, [prop.proposal_id]: null }));
     try {
-      await onReviewProposal(prop.proposal_id, {
+      const reviewed = await onReviewProposal(prop.proposal_id, {
         action,
         expected_revision: prop.revision,
         review_note: notesById[prop.proposal_id]?.trim() || undefined,
       });
+      if (reviewed === null) return;
       setSuccessById((prev) => ({
         ...prev,
         [prop.proposal_id]:
@@ -373,6 +374,7 @@ export function ReconciliationPanel({
                           variant="outline"
                           size="sm"
                           disabled={!canAct}
+                          isLoading={isBusy}
                           onClick={() => void handleAction(prop, "defer_review")}
                         >
                           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -382,6 +384,7 @@ export function ReconciliationPanel({
                           variant="outline"
                           size="sm"
                           disabled={!canAct}
+                          isLoading={isBusy}
                           onClick={() => void handleAction(prop, "reject")}
                         >
                           <XCircle className="h-3.5 w-3.5" aria-hidden="true" />

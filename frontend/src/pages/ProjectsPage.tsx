@@ -255,7 +255,9 @@ function SavedProjectsContent() {
 
       <Dialog
         open={pendingDelete !== null}
-        onClose={() => setPendingDelete(null)}
+        onClose={() => {
+          if (!deleting) setPendingDelete(null);
+        }}
         title="Delete Project"
         description={
           pendingDelete

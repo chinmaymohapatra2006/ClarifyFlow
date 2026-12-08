@@ -39,10 +39,12 @@ export function WrittenRequestEditor({
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
   const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+  const wasEditingRef = useRef(false);
 
   useEffect(() => {
     if (prevResetKeyRef.current !== resetKey) {
       prevResetKeyRef.current = resetKey;
+      wasEditingRef.current = false;
       setChannel("client_message");
       setTitle("");
       setContent("");
@@ -52,9 +54,16 @@ export function WrittenRequestEditor({
 
   useEffect(() => {
     if (isEditing && editingSource) {
+      wasEditingRef.current = true;
       setChannel(editingSource.source_type === "email" ? "email" : "client_message");
       setTitle(editingSource.title ?? "");
       setContent(editingSource.content);
+      setErrors({});
+    } else if (wasEditingRef.current) {
+      wasEditingRef.current = false;
+      setChannel("client_message");
+      setTitle("");
+      setContent("");
       setErrors({});
     }
   }, [isEditing, editingSource]);

@@ -210,11 +210,13 @@ export function ClarificationWorkspacePanel({
   } | null>(null);
   const prevProjectIdRef = useRef<string | undefined>(projectId);
   const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+  const prevRunIdRef = useRef<string | undefined>(runResult?.clarification_run_id);
 
   useEffect(() => {
     if (prevProjectIdRef.current !== projectId || prevResetKeyRef.current !== resetKey) {
       prevProjectIdRef.current = projectId;
       prevResetKeyRef.current = resetKey;
+      prevRunIdRef.current = runResult?.clarification_run_id;
       setFilter("all");
       setExpandedIds({});
       setSelectedIds({});
@@ -223,7 +225,17 @@ export function ClarificationWorkspacePanel({
       setDraftsById({});
       setCopyFeedback(null);
     }
-  }, [projectId, resetKey]);
+  }, [projectId, resetKey, runResult?.clarification_run_id]);
+
+  useEffect(() => {
+    const nextRunId = runResult?.clarification_run_id;
+    if (prevRunIdRef.current && nextRunId && prevRunIdRef.current !== nextRunId) {
+      setEditingId(null);
+      setEditingText("");
+      setDraftsById({});
+    }
+    prevRunIdRef.current = nextRunId;
+  }, [runResult?.clarification_run_id]);
 
   const sourcesById = useMemo(() => {
     const map = new Map<string, IntakeSourceRecord>();
@@ -355,7 +367,8 @@ export function ClarificationWorkspacePanel({
       return;
     }
     try {
-      await onUpdateQuestion(q.question_id, { question_text: trimmed });
+      const updated = await onUpdateQuestion(q.question_id, { question_text: trimmed });
+      if (updated === null) return;
       setEditingId(null);
       updateDraft(q, {
         cardError: null,
@@ -373,7 +386,7 @@ export function ClarificationWorkspacePanel({
     const draft = getDraft(q);
     updateDraft(q, { cardError: null, cardSuccess: null });
     try {
-      await onSubmitResponse(q.question_id, {
+      const saved = await onSubmitResponse(q.question_id, {
         decision_option: draft.decisionOption,
         response_text: draft.responseText.trim() || undefined,
         explanatory_note: draft.explanatoryNote.trim() || undefined,
@@ -384,6 +397,7 @@ export function ClarificationWorkspacePanel({
         response_source_type: draft.responseSourceType,
         provided_by_client_directly: false,
       });
+      if (saved === null) return;
       // Clear submitted answer text while retaining ownership choice cleanly
       updateDraft(q, {
         responseText: "",
@@ -423,17 +437,13 @@ export function ClarificationWorkspacePanel({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-[var(--cf-text-primary)]">
-                Engine 3: Clarification Questions &amp; Decision Ownership
+                Clarification Questions &amp; Decision Ownership
               </h2>
               <Badge tone="neutral">Human Review Required</Badge>
             </div>
             <p className="text-sm text-[var(--cf-text-secondary)]">
-              Turn Engine 2 unresolved issues into concise client questions, select who owns each
-              decision, copy prioritized lists, and record responses without auto-approving scope.
-            </p>
-            <p className="text-xs text-[var(--cf-text-muted)]">
-              {runResult?.storage_notice ??
-                "Run Engine 2 Ambiguity Analysis first, then generate prioritized clarification questions."}
+              Turn open gaps and conflicts into clear client questions, assign decision owners, and
+              record responses without auto-approving scope.
             </p>
           </div>
 
@@ -474,12 +484,12 @@ export function ClarificationWorkspacePanel({
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
-              Engine 2 ambiguity results are stale relative to current project sources. Refresh
-              extraction and ambiguity analysis before regenerating clarification questions.
+              Ambiguity results are out of date because sources changed. Refresh extraction and
+              ambiguity analysis before regenerating clarification questions.
             </p>
           </div>
           <Button variant="outline" size="sm" onClick={onNavigateToAmbiguity}>
-            Review Engine 2
+            Review Ambiguity
           </Button>
         </div>
       )}
@@ -537,8 +547,8 @@ export function ClarificationWorkspacePanel({
             }
             description={
               analysisResult
-                ? "Click Generate Clarification Questions to turn Engine 2 unresolved items into clear questions."
-                : "Run Engine 1 extraction and Engine 2 ambiguity analysis before generating questions."
+                ? "Click Generate Clarification Questions to turn open gaps and conflicts into clear client questions."
+                : "Run requirement extraction and ambiguity analysis before generating questions."
             }
             action={
               analysisResult ? (
@@ -850,6 +860,7 @@ export function ClarificationWorkspacePanel({
                           <Button
                             variant="outline"
                             size="sm"
+                            disabled={isSaving || isGenerating}
                             onClick={() => {
                               setEditingId(q.question_id);
                               setEditingText(q.question_text);
@@ -1058,11 +1069,17 @@ export function ClarificationWorkspacePanel({
                               variant="outline"
                               size="sm"
                               isLoading={Boolean(reconcilingIds[q.question_id])}
-                              disabled={Boolean(reconcilingIds[q.question_id]) || isStale}
+                              disabled={
+                                Boolean(reconcilingIds[q.question_id]) ||
+                                isStale ||
+                                isSaving ||
+                                isGenerating
+                              }
                               onClick={() => {
                                 updateDraft(q, { cardError: null, cardSuccess: null });
                                 void onReconcileQuestion(q.question_id)
-                                  .then(() => {
+                                  .then((res) => {
+                                    if (res === null) return;
                                     updateDraft(q, {
                                       cardSuccess:
                                         "Answer interpreted and reconciliation proposals generated below.",

@@ -34,25 +34,36 @@ export function useProjectBrief(options: {
   const [error, setError] = useState<string | null>(null);
   const [compareError, setCompareError] = useState<string | null>(null);
 
-  const refreshBriefs = useCallback(async () => {
-    if (!isBackendSynced) return;
+  const activeLoadKeyRef = useRef(loadKey);
+  activeLoadKeyRef.current = loadKey;
+
+  const refreshBriefs = useCallback(async (): Promise<boolean> => {
+    if (!isBackendSynced) return false;
+    const expectedKey = loadKey;
     setIsLoading(true);
+    setError(null);
     try {
       const data = await listProjectBriefs(projectId);
+      if (activeLoadKeyRef.current !== expectedKey) return false;
       setBriefList(data);
       setSelectedBriefId((prev) => {
         if (prev && data.items.some((b) => b.brief_id === prev)) return prev;
         return data.latest_brief?.brief_id ?? data.items[0]?.brief_id ?? null;
       });
+      return true;
     } catch (err) {
+      if (activeLoadKeyRef.current !== expectedKey) return false;
       if (err instanceof ApiClientError && err.statusCode === 404) {
-        return;
+        return true;
       }
       setError(err instanceof ApiClientError ? err.message : "Unable to load project briefs.");
+      return false;
     } finally {
-      setIsLoading(false);
+      if (activeLoadKeyRef.current === expectedKey) {
+        setIsLoading(false);
+      }
     }
-  }, [projectId, isBackendSynced]);
+  }, [projectId, isBackendSynced, loadKey]);
 
   useEffect(() => {
     loadedKeyRef.current = null;
@@ -67,8 +78,8 @@ export function useProjectBrief(options: {
     if (!isBackendSynced || !enabled || loadedKeyRef.current === loadKey) return;
     let active = true;
     void (async () => {
-      await refreshBriefs();
-      if (active) {
+      const ok = await refreshBriefs();
+      if (active && ok) {
         loadedKeyRef.current = loadKey;
       }
     })();
@@ -83,14 +94,19 @@ export function useProjectBrief(options: {
   const generate = useCallback(
     async (opts?: BriefGenerateRequest): Promise<ProjectBrief | null> => {
       if (!isBackendSynced || isGenerating) return null;
+      const expectedKey = loadKey;
       setIsGenerating(true);
       setError(null);
       try {
         const created = await generateProjectBrief(projectId, opts);
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         await refreshBriefs();
-        setSelectedBriefId(created.brief_id ?? null);
+        if (activeLoadKeyRef.current === expectedKey) {
+          setSelectedBriefId(created.brief_id ?? null);
+        }
         return created;
       } catch (err) {
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         const msg =
           err instanceof ApiClientError
             ? err.message
@@ -101,7 +117,7 @@ export function useProjectBrief(options: {
         setIsGenerating(false);
       }
     },
-    [projectId, isBackendSynced, isGenerating, refreshBriefs]
+    [projectId, isBackendSynced, isGenerating, loadKey, refreshBriefs]
   );
 
   const saveEdits = useCallback(

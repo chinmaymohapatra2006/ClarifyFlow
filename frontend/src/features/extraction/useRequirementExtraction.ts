@@ -19,16 +19,21 @@ export function useRequirementExtraction(options: {
   const [error, setError] = useState<string | null>(null);
 
   const inFlightRef = useRef(false);
+  const activeLoadKeyRef = useRef(loadKey);
+  activeLoadKeyRef.current = loadKey;
 
   const refreshExtraction = useCallback(async () => {
     if (!isBackendSynced) return null;
+    const expectedKey = loadKey;
     try {
       const latest = await getLatestExtraction(projectId);
+      if (activeLoadKeyRef.current !== expectedKey) return null;
       setRunResult(latest);
       setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
       setError(null);
       return latest;
     } catch (err) {
+      if (activeLoadKeyRef.current !== expectedKey) return null;
       if (err instanceof ApiClientError && err.statusCode === 404) {
         return null;
       }
@@ -37,7 +42,7 @@ export function useRequirementExtraction(options: {
       );
       return null;
     }
-  }, [projectId, isBackendSynced, sourcesSignature]);
+  }, [projectId, isBackendSynced, sourcesSignature, loadKey]);
 
   useEffect(() => {
     loadedKeyRef.current = null;
@@ -78,16 +83,19 @@ export function useRequirementExtraction(options: {
   const runExtraction = useCallback(async (): Promise<ExtractionRunResult | null> => {
     if (!isBackendSynced || inFlightRef.current) return null;
 
+    const expectedKey = loadKey;
     inFlightRef.current = true;
     setIsProcessing(true);
     setError(null);
 
     try {
       const result = await extractProjectRequirements(projectId);
+      if (activeLoadKeyRef.current !== expectedKey) return null;
       setRunResult(result);
-      setCapturedSignature(sourcesSignature);
+      setCapturedSignature(result.is_stale ? "__stale__" : sourcesSignature);
       return result;
     } catch (err) {
+      if (activeLoadKeyRef.current !== expectedKey) return null;
       const message =
         err instanceof ApiClientError
           ? err.message
@@ -98,7 +106,7 @@ export function useRequirementExtraction(options: {
       inFlightRef.current = false;
       setIsProcessing(false);
     }
-  }, [projectId, isBackendSynced, sourcesSignature]);
+  }, [projectId, isBackendSynced, sourcesSignature, loadKey]);
 
   const isStale = Boolean(
     runResult &&

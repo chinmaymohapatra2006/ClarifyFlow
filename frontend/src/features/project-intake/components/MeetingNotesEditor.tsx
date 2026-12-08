@@ -41,10 +41,12 @@ export function MeetingNotesEditor({
   const dateRef = useRef<HTMLInputElement | null>(null);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
   const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+  const wasEditingRef = useRef(false);
 
   useEffect(() => {
     if (prevResetKeyRef.current !== resetKey) {
       prevResetKeyRef.current = resetKey;
+      wasEditingRef.current = false;
       setMeetingType("phone_call_notes");
       setTitle("");
       setMeetingDate("");
@@ -55,10 +57,18 @@ export function MeetingNotesEditor({
 
   useEffect(() => {
     if (isEditing && editingSource) {
+      wasEditingRef.current = true;
       setMeetingType(editingSource.source_type as MeetingTypeOption);
       setTitle(editingSource.title ?? "");
       setMeetingDate(editingSource.source_date ?? "");
       setNotes(editingSource.content);
+      setErrors({});
+    } else if (wasEditingRef.current) {
+      wasEditingRef.current = false;
+      setMeetingType("phone_call_notes");
+      setTitle("");
+      setMeetingDate("");
+      setNotes("");
       setErrors({});
     }
   }, [isEditing, editingSource]);

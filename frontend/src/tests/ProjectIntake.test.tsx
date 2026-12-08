@@ -366,4 +366,80 @@ describe("ProjectIntakeWorkspace with backend API integration", () => {
     await screen.findByText(/Active: Unsaved Local Draft/i);
     expect(screen.getByLabelText(/Client Written Request/i)).toHaveValue("");
   });
+
+  it("switches workspace tabs cleanly when URL query ?tab= changes while on /projects/new", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/api/health")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ status: "ok", service: "clarifyflow-backend", version: "0.1.0" }),
+          };
+        }
+        if (url.endsWith("/api/config/storage-mode")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ storage_mode: "memory", auth_required: false }),
+          };
+        }
+        if (url.endsWith("/api/projects")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ items: [], total: 0, storage_mode: "memory" }),
+          };
+        }
+        if (url.endsWith("/api/projects/proj_a")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              project_id: "proj_a",
+              title: "Saved Project A",
+              description: "",
+              category: "website_development",
+              created_at: "2026-12-06T00:00:00Z",
+              updated_at: "2026-12-06T00:00:00Z",
+              workflow_status: "new_project",
+              sources: [],
+            }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({ error: { message: "Not found" } }) };
+      })
+    );
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <MemoryRouter initialEntries={["/projects/new?projectId=proj_a&tab=capture"]}>
+              <Link to="/projects/new?projectId=proj_a&tab=extract">Go Extract Tab</Link>
+              <Routes>
+                <Route path="/projects/new" element={<NewProjectPage />} />
+              </Routes>
+            </MemoryRouter>
+          </ToastProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+
+    await screen.findByText(/Active Backend Project: proj_a/i);
+    expect(screen.getByRole("tab", { name: "1. Capture Project & Sources" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "Go Extract Tab" }));
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "3. Extract Requirements" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
+    });
+  });
 });

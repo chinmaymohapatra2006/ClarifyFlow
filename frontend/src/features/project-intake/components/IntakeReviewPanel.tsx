@@ -1,5 +1,4 @@
 import { ArrowLeft, CheckCircle2, Info, RefreshCw } from "lucide-react";
-import { useState } from "react";
 import { getCategoryLabel } from "../../../config/categories";
 import { Badge } from "../../../shared/components/Badge";
 import { Button } from "../../../shared/components/Button";
@@ -12,7 +11,6 @@ import {
   formatWorkflowStatus,
 } from "../../../shared/utils/formatters";
 import type { IntakeValidationResponse } from "../../../types/contracts";
-import { prepareAnalysisPayload } from "../serialization";
 import type { ProjectIntakeDraft } from "../types";
 import { validateIntakeDraft } from "../validation";
 
@@ -33,18 +31,15 @@ export function IntakeReviewPanel({
   onRefreshFromBackend,
   onCompleteIntake,
 }: IntakeReviewPanelProps) {
-  const [showPayload, setShowPayload] = useState(false);
-
   const validation = validateIntakeDraft(draft);
   const writtenCount = draft.sources.filter((s) => s.channel_kind === "written").length;
   const meetingCount = draft.sources.filter((s) => s.channel_kind === "meeting").length;
-  const payload = validation.isValid ? prepareAnalysisPayload(draft) : null;
 
   return (
     <div className="space-y-6">
       <Card
         title="Review Project Information"
-        subtitle="Verify saved project details, source provenance, and wording before running Engine 1 requirement extraction."
+        subtitle="Verify your project details and client sources before extracting requirements."
       >
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -64,9 +59,7 @@ export function IntakeReviewPanel({
               )}
 
               <Badge tone={draft.isBackendSynced ? "success" : "warning"}>
-                {draft.isBackendSynced
-                  ? `Saved in Backend (${draft.project_id})`
-                  : "Unsaved Local Draft"}
+                {draft.isBackendSynced ? "Saved" : "Unsaved Local Draft"}
               </Badge>
             </div>
 
@@ -149,7 +142,6 @@ export function IntakeReviewPanel({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold">{src.source_id}</span>
                       <Badge tone={src.channel_kind === "written" ? "neutral" : "warning"}>
                         {formatSourceType(src.source_type)}
                       </Badge>
@@ -176,18 +168,12 @@ export function IntakeReviewPanel({
 
           <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-info-border)] bg-[var(--cf-info-bg)] p-4 text-xs text-[var(--cf-info-text)] flex items-start gap-2.5">
             <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div className="space-y-1">
-              <p className="font-semibold">
-                {intakeResult?.message ??
-                  (validation.isValid
-                    ? "Project information is ready for Engine 1 Requirement Extraction."
-                    : "Add required project details and at least one source to prepare this draft for extraction.")}
-              </p>
-              <p>
-                Completing intake validates project and source data on the backend without running
-                AI extraction or implying client approval.
-              </p>
-            </div>
+            <p className="font-semibold">
+              {intakeResult?.message ??
+                (validation.isValid
+                  ? "Project details and sources are ready for requirement extraction."
+                  : "Add a project title and at least one source before completing intake.")}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
@@ -196,28 +182,15 @@ export function IntakeReviewPanel({
               <span>Return to Editing</span>
             </Button>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {payload && (
-                <Button variant="outline" size="sm" onClick={() => setShowPayload((prev) => !prev)}>
-                  {showPayload ? "Hide Payload Preview" : "Developer Payload Preview"}
-                </Button>
-              )}
-              <Button
-                variant="primary"
-                isLoading={isSubmitting}
-                disabled={!validation.isValid}
-                onClick={() => void onCompleteIntake()}
-              >
-                Complete Intake Validation
-              </Button>
-            </div>
+            <Button
+              variant="primary"
+              isLoading={isSubmitting}
+              disabled={!validation.isValid}
+              onClick={() => void onCompleteIntake()}
+            >
+              Complete Intake Validation
+            </Button>
           </div>
-
-          {showPayload && payload && (
-            <pre className="max-h-80 overflow-auto rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)] p-3 text-xs text-[var(--cf-text-primary)]">
-              {JSON.stringify(payload, null, 2)}
-            </pre>
-          )}
         </div>
       </Card>
     </div>

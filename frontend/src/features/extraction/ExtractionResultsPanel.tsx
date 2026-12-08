@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -69,6 +69,11 @@ export function ExtractionResultsPanel({
   const [expandedCandidateIds, setExpandedCandidateIds] = useState<Record<string, boolean>>({});
   const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
 
+  useEffect(() => {
+    setExpandedCandidateIds({});
+    setScopeFilter("all");
+  }, [runResult?.run_id]);
+
   const sourcesById = useMemo(() => new Map(sources.map((src) => [src.source_id, src])), [sources]);
 
   const filteredCandidates = useMemo(() => {
@@ -86,8 +91,8 @@ export function ExtractionResultsPanel({
   return (
     <div className="space-y-6">
       <Card
-        title="Engine 1 — Requirement Extraction"
-        subtitle="Extract candidate requirements backed by exact quotations from your saved project sources. Extracted items remain pending review and are not automatically approved."
+        title="Requirement Extraction"
+        subtitle="Review extracted requirements backed by exact quotes from your saved sources. Items remain pending until confirmed with your client."
       >
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -96,15 +101,9 @@ export function ExtractionResultsPanel({
                 <Badge tone={isStale ? "warning" : "success"}>
                   {isStale
                     ? "Results Stale — Sources Modified"
-                    : `${runResult.candidates.length} Candidate${runResult.candidates.length === 1 ? "" : "s"} Extracted`}
+                    : `${runResult.candidates.length} Item${runResult.candidates.length === 1 ? "" : "s"} Extracted`}
                 </Badge>
               )}
-              {runResult && (
-                <Badge tone="neutral">
-                  {runResult.provider} · {runResult.model} ({runResult.prompt_version})
-                </Badge>
-              )}
-              {runResult?.reused_in_flight && <Badge tone="neutral">Reused active run</Badge>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -141,15 +140,6 @@ export function ExtractionResultsPanel({
             </div>
           </div>
 
-          {runResult?.source_revisions && Object.keys(runResult.source_revisions).length > 0 && (
-            <p className="text-xs text-[var(--cf-text-muted)]">
-              Snapshot revisions:{" "}
-              {Object.entries(runResult.source_revisions)
-                .map(([sid, rev]) => `${sid} (r${rev})`)
-                .join(", ")}
-            </p>
-          )}
-
           {!isBackendSynced && (
             <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-warning-border)] bg-[var(--cf-warning-bg)] p-3.5 text-xs text-[var(--cf-warning-text)]">
               Save your project draft to the backend first before running requirement extraction.
@@ -159,7 +149,7 @@ export function ExtractionResultsPanel({
           {isBackendSynced && sources.length === 0 && (
             <EmptyState
               title="Add at least one source first"
-              description="Engine 1 extracts requirements only from saved written client requests or call/meeting notes."
+              description="Add a written client message or meeting notes before extracting requirements."
               action={
                 <Button variant="outline" size="sm" onClick={onNavigateToSources}>
                   Add Project Sources
@@ -173,7 +163,7 @@ export function ExtractionResultsPanel({
               role="status"
               className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/50 p-4"
             >
-              <LoadingIndicator label="Running Engine 1 extraction and verifying source evidence…" />
+              <LoadingIndicator label="Extracting requirements and verifying source quotes…" />
             </div>
           )}
 
@@ -181,7 +171,7 @@ export function ExtractionResultsPanel({
             <ErrorState
               title="Requirement extraction failed"
               message={error}
-              onRetry={() => void onRunExtraction()}
+              onRetry={canExtract ? () => void onRunExtraction() : undefined}
               retryLabel="Retry Extraction"
             />
           )}
@@ -263,6 +253,18 @@ export function ExtractionResultsPanel({
                           .length
                       })`,
                     },
+                    ...(runResult.candidates.some((c) => c.scope_type === "developer_proposal")
+                      ? [
+                          {
+                            id: "developer_proposal" as const,
+                            label: `Proposals (${
+                              runResult.candidates.filter(
+                                (c) => c.scope_type === "developer_proposal"
+                              ).length
+                            })`,
+                          },
+                        ]
+                      : []),
                   ] as const
                 ).map((item) => (
                   <button

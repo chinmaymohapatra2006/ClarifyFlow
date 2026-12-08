@@ -85,14 +85,15 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
     };
   }, [clearActiveProject]);
 
+  const hasAuth = Boolean(auth);
   const authLoading = auth?.isLoading ?? false;
   const authRequired = auth?.authRequired ?? false;
-  const authSession = auth?.session ?? null;
-  const currentUserId = authSession?.user?.id ?? null;
+  const isAuthenticated = Boolean(auth?.session);
+  const currentUserId = auth?.session?.user?.id ?? null;
 
   useEffect(() => {
-    if (!auth || authLoading) return;
-    if (authRequired && !authSession) {
+    if (!hasAuth || authLoading) return;
+    if (authRequired && !isAuthenticated) {
       clearActiveProject();
     } else if (
       previousUserIdRef.current !== null &&
@@ -102,7 +103,7 @@ export function ActiveProjectProvider({ children }: { children: ReactNode }) {
       clearActiveProject();
     }
     previousUserIdRef.current = currentUserId;
-  }, [auth, authLoading, authRequired, authSession, currentUserId, clearActiveProject]);
+  }, [hasAuth, authLoading, authRequired, isAuthenticated, currentUserId, clearActiveProject]);
 
   return (
     <ActiveProjectContext.Provider value={{ activeProject, setActiveProject, clearActiveProject }}>

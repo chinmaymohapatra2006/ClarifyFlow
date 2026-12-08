@@ -1,5 +1,5 @@
 import { GitCompare, AlertTriangle, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -28,6 +28,18 @@ export function BriefVersionComparePanel({
 
   const [baseVersion, setBaseVersion] = useState<number>(defaultBase);
   const [targetVersion, setTargetVersion] = useState<number>(defaultTarget);
+  const prevDefaultTargetRef = useRef<number>(defaultTarget);
+
+  useEffect(() => {
+    const validVersions = new Set(sorted.map((v) => v.version ?? 1));
+    if (!validVersions.has(baseVersion)) {
+      setBaseVersion(defaultBase);
+    }
+    if (!validVersions.has(targetVersion) || prevDefaultTargetRef.current !== defaultTarget) {
+      setTargetVersion(defaultTarget);
+    }
+    prevDefaultTargetRef.current = defaultTarget;
+  }, [sorted, defaultBase, defaultTarget, baseVersion, targetVersion]);
 
   if (sorted.length < 2) {
     return null;

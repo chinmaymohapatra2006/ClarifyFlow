@@ -1,16 +1,6 @@
-import {
-  AlertTriangle,
-  CheckCircle2,
-  FolderOpen,
-  Info,
-  PlusCircle,
-  RefreshCw,
-  Save,
-  Trash2,
-} from "lucide-react";
+import { FolderOpen, Info, PlusCircle, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useOptionalAuth } from "../auth/AuthContext";
 import { useOptionalActiveProject } from "./ActiveProjectContext";
 import { AmbiguityAnalysisPanel } from "../ambiguity/AmbiguityAnalysisPanel";
 import { useAmbiguityAnalysis } from "../ambiguity/useAmbiguityAnalysis";
@@ -50,10 +40,8 @@ export function ProjectIntakeWorkspace({
   isExplicitNew?: boolean;
 }) {
   const { notify } = useToast();
-  const auth = useOptionalAuth();
   const projectCtx = useOptionalActiveProject();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isSupabaseMode = auth?.storageMode === "supabase";
   const {
     draft,
     editingSource,
@@ -97,6 +85,7 @@ export function ProjectIntakeWorkspace({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
   const pendingInitialLoadRef = useRef(Boolean(initialProjectId));
+  const pendingUrlTabRef = useRef<WorkspaceTabId | null>(null);
   const syncedProjectIdRef = useRef<string | null>(draft.isBackendSynced ? draft.project_id : null);
 
   useEffect(() => {
@@ -113,6 +102,7 @@ export function ProjectIntakeWorkspace({
   }, [draft.isBackendSynced, draft.project_id]);
 
   useEffect(() => {
+    pendingUrlTabRef.current = resolvedInitialTab;
     setMainTab(resolvedInitialTab);
   }, [resolvedInitialTab]);
 
@@ -126,6 +116,10 @@ export function ProjectIntakeWorkspace({
 
   useEffect(() => {
     if (pendingInitialLoadRef.current || isExplicitNew) return;
+    if (pendingUrlTabRef.current !== null) {
+      if (mainTab !== pendingUrlTabRef.current) return;
+      pendingUrlTabRef.current = null;
+    }
 
     const next = new URLSearchParams(searchParams);
     let changed = false;
@@ -148,6 +142,9 @@ export function ProjectIntakeWorkspace({
         next.set("tab", mainTab);
         changed = true;
       }
+    } else if (next.has("tab")) {
+      next.delete("tab");
+      changed = true;
     }
 
     if (changed) {
@@ -389,68 +386,42 @@ export function ProjectIntakeWorkspace({
 
   return (
     <div className="space-y-6">
-      <div
-        className={`flex flex-col gap-3 rounded-[var(--cf-radius-lg)] border px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
-          isSupabaseMode
-            ? "border-[var(--cf-success-border)] bg-[var(--cf-success-bg)] text-[var(--cf-success-text)]"
-            : "border-[var(--cf-warning-border)] bg-[var(--cf-warning-bg)] text-[var(--cf-warning-text)]"
-        }`}
-      >
-        <div className="flex items-start gap-2.5">
-          {isSupabaseMode ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          )}
-          <div className="space-y-0.5">
-            <p className="font-semibold">
-              {isSupabaseMode
-                ? "Supabase Persistence Mode: projects and sources are stored in PostgreSQL under your account."
-                : "Development storage: project drafts are available only while the backend is running."}
-            </p>
-            <p>
-              {isSupabaseMode
-                ? "Row Level Security enforces project and source ownership on the server."
-                : "Records are stored in the backend's temporary in-memory repository and will clear when the backend restarts."}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={isSubmitting}
+          onClick={() => {
+            pendingInitialLoadRef.current = false;
+            pendingUrlTabRef.current = null;
+            syncedProjectIdRef.current = null;
+            resetDraft();
+            projectCtx?.clearActiveProject();
+            setShowProjectErrors(false);
+            setMainTab("capture");
+            setSourceEditorTab("written");
+            setWorkspaceEpoch((n) => n + 1);
+            const cleared = new URLSearchParams(searchParams);
+            cleared.delete("projectId");
+            cleared.delete("tab");
+            cleared.delete("new");
+            setSearchParams(cleared, { replace: true });
+          }}
+        >
+          <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>New Draft</span>
+        </Button>
+        {draft.isBackendSynced && (
           <Button
             variant="outline"
             size="sm"
             disabled={isSubmitting}
-            onClick={() => {
-              pendingInitialLoadRef.current = false;
-              syncedProjectIdRef.current = null;
-              resetDraft();
-              projectCtx?.clearActiveProject();
-              setShowProjectErrors(false);
-              setMainTab("capture");
-              setSourceEditorTab("written");
-              setWorkspaceEpoch((n) => n + 1);
-              const cleared = new URLSearchParams(searchParams);
-              cleared.delete("projectId");
-              cleared.delete("tab");
-              cleared.delete("new");
-              setSearchParams(cleared, { replace: true });
-            }}
+            onClick={() => setDeleteDialogOpen(true)}
           >
-            <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>New Draft</span>
+            <Trash2 className="h-3.5 w-3.5 text-[var(--cf-danger)]" aria-hidden="true" />
+            <span>Delete Project</span>
           </Button>
-          {draft.isBackendSynced && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isSubmitting}
-              onClick={() => setDeleteDialogOpen(true)}
-            >
-              <Trash2 className="h-3.5 w-3.5 text-[var(--cf-danger)]" aria-hidden="true" />
-              <span>Delete Project</span>
-            </Button>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Active Project & Switcher */}
@@ -458,7 +429,7 @@ export function ProjectIntakeWorkspace({
         title={
           draft.isBackendSynced ? draft.metadata.title || "Active Project" : "New Project Workspace"
         }
-        subtitle="Switch between saved backend projects or save your current draft to start running discovery engines."
+        subtitle="Switch between saved projects or create a new draft."
       >
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -972,9 +943,11 @@ export function ProjectIntakeWorkspace({
 
       <Dialog
         open={deleteDialogOpen}
-        onClose={() => setDeleteDialogOpen(false)}
-        title="Delete Project Draft"
-        description={`Delete project '${draft.metadata.title || draft.project_id}' and all its sources from the development backend?`}
+        onClose={() => {
+          if (!isSubmitting) setDeleteDialogOpen(false);
+        }}
+        title="Delete Project"
+        description={`Delete project '${draft.metadata.title || draft.project_id}' and all its sources?`}
         footer={
           <>
             <Button
@@ -1012,7 +985,7 @@ export function ProjectIntakeWorkspace({
           </>
         }
       >
-        <p>This removes the project and its sources from the current backend session.</p>
+        <p>This permanently deletes the project and all its sources.</p>
       </Dialog>
     </div>
   );

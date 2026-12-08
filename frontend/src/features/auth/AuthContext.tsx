@@ -155,13 +155,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setAuthError(null);
     setSessionExpiredNotice(null);
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setAuthError(error.message);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setAuthError(error.message);
+        return false;
+      }
+      setSession(data.session);
+      return true;
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : "Unable to sign in.");
       return false;
     }
-    setSession(data.session);
-    return true;
   }, []);
 
   const signUp = useCallback(
@@ -175,34 +180,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, needsConfirmation: false };
       }
       setAuthError(null);
-      const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) {
-        setAuthError(error.message);
+      try {
+        const { data, error } = await supabase.auth.signUp({ email, password });
+        if (error) {
+          setAuthError(error.message);
+          return { ok: false, needsConfirmation: false };
+        }
+        if (data.session) {
+          setSession(data.session);
+          return { ok: true, needsConfirmation: false };
+        }
+        return { ok: true, needsConfirmation: true };
+      } catch (err) {
+        setAuthError(err instanceof Error ? err.message : "Unable to create account.");
         return { ok: false, needsConfirmation: false };
       }
-      if (data.session) {
-        setSession(data.session);
-        return { ok: true, needsConfirmation: false };
-      }
-      return { ok: true, needsConfirmation: true };
     },
     []
   );
 
   const signOut = useCallback(async () => {
     const supabase = getSupabaseClient();
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
     try {
-      window.sessionStorage?.removeItem("clarifyflow_active_project_v1");
-      window.dispatchEvent(new CustomEvent("clarifyflow:session-cleared"));
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
     } catch {
-      // Ignore storage/event failures in restricted contexts
+      // Clear local session state even if remote signOut request fails.
+    } finally {
+      try {
+        window.sessionStorage?.removeItem("clarifyflow_active_project_v1");
+        window.dispatchEvent(new CustomEvent("clarifyflow:session-cleared"));
+      } catch {
+        // Ignore storage/event failures in restricted contexts
+      }
+      setAuthError(null);
+      setSessionExpiredNotice(null);
+      setSession(null);
     }
-    setAuthError(null);
-    setSessionExpiredNotice(null);
-    setSession(null);
   }, []);
 
   return (

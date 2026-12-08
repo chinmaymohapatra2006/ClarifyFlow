@@ -40,16 +40,22 @@ export function useClarifications(options: {
   const [error, setError] = useState<string | null>(null);
 
   const generateInFlightRef = useRef(false);
+  const savingIdsRef = useRef<Set<string>>(new Set());
+  const activeLoadKeyRef = useRef(loadKey);
+  activeLoadKeyRef.current = loadKey;
 
   const refreshClarifications = useCallback(async (): Promise<ClarificationRunResult | null> => {
     if (!isBackendSynced) return null;
+    const expectedKey = loadKey;
     try {
       const latest = await getProjectClarifications(projectId);
+      if (activeLoadKeyRef.current !== expectedKey) return null;
       setRunResult(latest);
       setCapturedSignature(latest.is_stale ? "__stale__" : sourcesSignature);
       setError(null);
       return latest;
     } catch (err) {
+      if (activeLoadKeyRef.current !== expectedKey) return null;
       if (err instanceof ApiClientError && err.statusCode === 404) {
         return null;
       }
@@ -58,7 +64,7 @@ export function useClarifications(options: {
       );
       return null;
     }
-  }, [projectId, isBackendSynced, sourcesSignature]);
+  }, [projectId, isBackendSynced, sourcesSignature, loadKey]);
 
   useEffect(() => {
     loadedKeyRef.current = null;
@@ -100,16 +106,19 @@ export function useClarifications(options: {
     async (opts?: { max_questions?: number; force_regenerate?: boolean }) => {
       if (!isBackendSynced || generateInFlightRef.current) return null;
 
+      const expectedKey = loadKey;
       generateInFlightRef.current = true;
       setIsGenerating(true);
       setError(null);
 
       try {
         const result = await generateProjectClarifications(projectId, opts);
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         setRunResult(result);
         setCapturedSignature(result.is_stale ? "__stale__" : sourcesSignature);
         return result;
       } catch (err) {
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         const message =
           err instanceof ApiClientError
             ? err.message
@@ -121,16 +130,19 @@ export function useClarifications(options: {
         setIsGenerating(false);
       }
     },
-    [projectId, isBackendSynced, sourcesSignature]
+    [projectId, isBackendSynced, sourcesSignature, loadKey]
   );
 
   const patchQuestion = useCallback(
     async (questionId: string, payload: ClarificationQuestionUpdateRequest) => {
-      if (!isBackendSynced || savingQuestionIds[questionId]) return null;
+      if (!isBackendSynced || savingIdsRef.current.has(questionId)) return null;
 
+      const expectedKey = loadKey;
+      savingIdsRef.current.add(questionId);
       setSavingQuestionIds((prev) => ({ ...prev, [questionId]: true }));
       try {
         const detail = await updateClarificationQuestion(projectId, questionId, payload);
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         setRunResult((prev) => {
           if (!prev) return prev;
           return {
@@ -147,10 +159,11 @@ export function useClarifications(options: {
         });
         return detail;
       } finally {
+        savingIdsRef.current.delete(questionId);
         setSavingQuestionIds((prev) => ({ ...prev, [questionId]: false }));
       }
     },
-    [projectId, isBackendSynced, savingQuestionIds]
+    [projectId, isBackendSynced, loadKey]
   );
 
   const recordResponse = useCallback(
@@ -158,11 +171,14 @@ export function useClarifications(options: {
       questionId: string,
       payload: ClarificationResponseCreateRequest
     ): Promise<ClarificationResponseSubmitResult | null> => {
-      if (!isBackendSynced || savingQuestionIds[questionId]) return null;
+      if (!isBackendSynced || savingIdsRef.current.has(questionId)) return null;
 
+      const expectedKey = loadKey;
+      savingIdsRef.current.add(questionId);
       setSavingQuestionIds((prev) => ({ ...prev, [questionId]: true }));
       try {
         const saved = await submitClarificationResponse(projectId, questionId, payload);
+        if (activeLoadKeyRef.current !== expectedKey) return null;
         setRunResult((prev) => {
           if (!prev) return prev;
           return {
@@ -180,10 +196,11 @@ export function useClarifications(options: {
         });
         return saved;
       } finally {
+        savingIdsRef.current.delete(questionId);
         setSavingQuestionIds((prev) => ({ ...prev, [questionId]: false }));
       }
     },
-    [projectId, isBackendSynced, savingQuestionIds]
+    [projectId, isBackendSynced, loadKey]
   );
 
   const isStale = Boolean(

@@ -121,7 +121,14 @@ export function OverviewPage() {
   }, [authReady, projectCtx?.activeProject?.projectId]);
 
   useEffect(() => {
-    if (state.status === "connected" && authReady) {
+    if (!authReady) {
+      setProjects([]);
+      setFeaturedWorkflow(null);
+      setProjectsError(null);
+      setProjectsLoading(false);
+      return;
+    }
+    if (state.status === "connected") {
       void loadDashboardData();
     }
   }, [state.status, authReady, loadDashboardData]);
@@ -148,17 +155,12 @@ export function OverviewPage() {
       <div className="space-y-6">
         <Card>
           <CardHeader>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="neutral">Requirements Discovery Workspace</Badge>
-              <Badge tone="neutral">Evidence-Backed Scope</Badge>
-            </div>
             <CardTitle className="text-xl sm:text-2xl">
               Turn unclear client requests into clear project requirements.
             </CardTitle>
             <CardDescription className="cf-prose-width text-sm sm:text-base">
-              ClarifyFlow helps freelancers and small teams capture client messages and call notes,
-              verify requirement evidence, surface missing decisions, and assemble client-ready
-              project briefs without hiding uncertainty.
+              Capture client messages and call notes, verify requirements, surface open decisions,
+              and generate client-ready project briefs.
             </CardDescription>
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <Link to="/projects/new?new=1">
@@ -185,8 +187,7 @@ export function OverviewPage() {
                   Sign in required for persistent workspace projects
                 </p>
                 <p className="text-xs text-[var(--cf-text-secondary)]">
-                  Authenticate with your ClarifyFlow account to access or create Supabase-backed
-                  projects.
+                  Sign in with your ClarifyFlow account to view or create your saved projects.
                 </p>
               </div>
               <Link to="/projects" className="shrink-0">

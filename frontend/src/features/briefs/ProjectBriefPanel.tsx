@@ -173,6 +173,7 @@ export function ProjectBriefPanel({
   );
   const [inspectedEvidence, setInspectedEvidence] = useState<BriefEvidenceLink[]>([]);
   const prevResetKeyRef = useRef<string | number | undefined>(resetKey);
+  const prevActiveBriefIdRef = useRef<string | undefined>(activeBrief?.brief_id);
 
   useEffect(() => {
     if (prevResetKeyRef.current !== resetKey) {
@@ -187,6 +188,18 @@ export function ProjectBriefPanel({
       setInspectedEvidence([]);
     }
   }, [resetKey]);
+
+  useEffect(() => {
+    const nextBriefId = activeBrief?.brief_id;
+    if (prevActiveBriefIdRef.current !== nextBriefId) {
+      prevActiveBriefIdRef.current = nextBriefId;
+      setIsEditing(false);
+      setEditorDraft(null);
+      setSaveError(null);
+      setSaveSuccess(null);
+      setInspectedEvidence([]);
+    }
+  }, [activeBrief?.brief_id]);
 
   const handleCopyMarkdown = async () => {
     if (!activeBrief) return;
@@ -245,17 +258,23 @@ export function ProjectBriefPanel({
     } else if (issue.action_target === "sources") {
       onNavigateToSources();
     } else if (issue.action_target === "editor" && activeBrief) {
+      if (activeBrief.is_stale) {
+        setSaveError("This brief is stale. Regenerate a fresh version before editing.");
+        return;
+      }
       setViewMode("structured");
       enterEditMode(activeBrief);
     } else if (issue.action_target === "regenerate") {
       void onGenerate({ use_ai_wording: useAiWording, force_regenerate: true });
     } else if (issue.action_target === "deliverables") {
       setViewMode("structured");
-      const el =
-        typeof document !== "undefined"
-          ? document.getElementById("brief-deliverables-heading")
-          : null;
-      el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      window.setTimeout(() => {
+        const el =
+          typeof document !== "undefined"
+            ? document.getElementById("brief-deliverables-heading")
+            : null;
+        el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      }, 0);
     }
   };
 
@@ -385,7 +404,7 @@ export function ProjectBriefPanel({
             <div className="flex flex-wrap items-center gap-2">
               <FileCheck2 className="h-4 w-4 text-[var(--cf-primary)]" aria-hidden="true" />
               <h2 className="text-base font-semibold text-[var(--cf-text-primary)]">
-                Engine 4: Evidence-Linked Project Brief — {projectTitle || "Project"}
+                Project Brief — {projectTitle || "Project"}
               </h2>
               {activeBrief && (
                 <>
@@ -402,9 +421,8 @@ export function ProjectBriefPanel({
               )}
             </div>
             <p className="cf-prose-width text-xs text-[var(--cf-text-secondary)]">
-              Deterministically compiled from verified Engine 1–3 records and reviewed working
-              drafts. Clear requirements remain unapproved unless explicit client approval is
-              recorded.
+              Compiled from your verified requirements, clarifications, and working drafts.
+              Requirements remain unapproved until explicit client sign-off is recorded.
             </p>
             {activeBrief?.generated_at && (
               <p className="text-xs text-[var(--cf-text-muted)]">
@@ -412,11 +430,7 @@ export function ProjectBriefPanel({
                 {activeBrief.updated_at
                   ? ` · Updated ${formatTimestamp(activeBrief.updated_at)}`
                   : ""}
-                {activeBrief.storage_notice ? ` · ${activeBrief.storage_notice}` : ""}
               </p>
-            )}
-            {!activeBrief?.generated_at && activeBrief?.storage_notice && (
-              <p className="text-xs text-[var(--cf-text-muted)]">{activeBrief.storage_notice}</p>
             )}
           </div>
 
@@ -453,7 +467,7 @@ export function ProjectBriefPanel({
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={Boolean(activeBrief.is_stale)}
+                    disabled={Boolean(activeBrief.is_stale) || isGenerating}
                     onClick={() => enterEditMode(activeBrief)}
                   >
                     <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -545,6 +559,8 @@ export function ProjectBriefPanel({
               <Button
                 variant="outline"
                 size="sm"
+                isLoading={isGenerating}
+                disabled={isGenerating}
                 onClick={() =>
                   void onGenerate({ use_ai_wording: useAiWording, force_regenerate: true })
                 }

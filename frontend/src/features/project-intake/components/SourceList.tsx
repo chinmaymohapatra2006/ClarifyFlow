@@ -181,7 +181,9 @@ export function SourceList({
 
       <Dialog
         open={pendingDelete !== null}
-        onClose={() => setPendingDelete(null)}
+        onClose={() => {
+          if (!isBusy) setPendingDelete(null);
+        }}
         title="Remove Source"
         description={
           pendingDelete

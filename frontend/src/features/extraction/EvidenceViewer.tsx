@@ -1,5 +1,5 @@
 import { AlertTriangle, ExternalLink } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "../../shared/components/Badge";
 import { formatSourceType, formatVerificationStatus } from "../../shared/utils/formatters";
 import type { ExtractionEvidenceItem } from "../../types/contracts";
@@ -70,6 +70,15 @@ export function EvidenceListView({
   }, [evidence]);
 
   const [selectedSourceId, setSelectedSourceId] = useState<string>("__all__");
+
+  useEffect(() => {
+    if (
+      selectedSourceId !== "__all__" &&
+      !distinctSources.some((src) => src.sourceId === selectedSourceId)
+    ) {
+      setSelectedSourceId("__all__");
+    }
+  }, [distinctSources, selectedSourceId]);
 
   const visibleEvidence =
     selectedSourceId === "__all__"

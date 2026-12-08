@@ -7,7 +7,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "../../shared/components/Badge";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -311,6 +311,12 @@ export function AmbiguityAnalysisPanel({
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
+  useEffect(() => {
+    setViewFilter("all");
+    setPriorityFilter("all");
+    setExpandedIds({});
+  }, [analysisResult?.analysis_id]);
+
   const sourcesById = useMemo(() => new Map(sources.map((src) => [src.source_id, src])), [sources]);
 
   const hasCurrentExtraction = Boolean(
@@ -356,8 +362,8 @@ export function AmbiguityAnalysisPanel({
   return (
     <div className="space-y-6">
       <Card
-        title="Engine 2 — Ambiguity & Missing-Information Analysis"
-        subtitle="Classify extracted requirements as Confirmed or Unclear, identify missing project decisions, flag source contradictions, and prioritize unresolved issues. Clear classifications are not automatic client approvals."
+        title="Ambiguity & Missing Information"
+        subtitle="See what is clear, what needs clarification, and where client sources disagree. Clear items still require client sign-off."
       >
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -369,13 +375,6 @@ export function AmbiguityAnalysisPanel({
                     : `${analysisResult.summary.total_requirements} Assessed · ${analysisResult.summary.missing_count} Missing · ${analysisResult.summary.conflict_count} Conflicts`}
                 </Badge>
               )}
-              {analysisResult && (
-                <Badge tone="neutral">
-                  {analysisResult.provider} · {analysisResult.model} (
-                  {analysisResult.prompt_version})
-                </Badge>
-              )}
-              {analysisResult?.reused_in_flight && <Badge tone="neutral">Reused active run</Badge>}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -410,14 +409,14 @@ export function AmbiguityAnalysisPanel({
 
           {!isBackendSynced && (
             <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-warning-border)] bg-[var(--cf-warning-bg)] p-3.5 text-xs text-[var(--cf-warning-text)]">
-              Save your project draft to the backend and run Engine 1 requirement extraction first.
+              Save your project and extract requirements first.
             </div>
           )}
 
           {isBackendSynced && !extractionResult && (
             <EmptyState
-              title="Run Engine 1 requirement extraction first"
-              description="Engine 2 analyzes validated extracted requirement candidates rather than raw unparsed text."
+              title="Extract requirements first"
+              description="Run requirement extraction before checking for ambiguities, missing decisions, and conflicts."
               action={
                 <Button variant="outline" size="sm" onClick={onNavigateToExtraction}>
                   Go to Extract Requirements
@@ -434,8 +433,8 @@ export function AmbiguityAnalysisPanel({
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <p>
-                  Extracted requirements are stale because project sources changed. Re-run Engine 1
-                  extraction before running ambiguity analysis.
+                  Extracted requirements are out of date because sources changed. Re-run extraction
+                  before analyzing ambiguities.
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={onNavigateToExtraction}>
@@ -449,7 +448,7 @@ export function AmbiguityAnalysisPanel({
               role="status"
               className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/50 p-4"
             >
-              <LoadingIndicator label="Running Engine 2 ambiguity, checklist, and conflict analysis…" />
+              <LoadingIndicator label="Analyzing ambiguities, missing decisions, and conflicts…" />
             </div>
           )}
 
@@ -457,7 +456,7 @@ export function AmbiguityAnalysisPanel({
             <ErrorState
               title="Ambiguity analysis failed"
               message={error}
-              onRetry={() => void onRunAnalysis()}
+              onRetry={canAnalyze ? () => void onRunAnalysis() : undefined}
               retryLabel="Retry Analysis"
             />
           )}
@@ -649,7 +648,8 @@ export function AmbiguityAnalysisPanel({
             </Card>
           )}
 
-          {(viewFilter === "all" || viewFilter === "conflicts") && filteredConflicts.length > 0 && (
+          {(viewFilter === "conflicts" ||
+            (viewFilter === "all" && filteredConflicts.length > 0)) && (
             <section aria-label="Conflicts section" className="space-y-3">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--cf-text-primary)]">
@@ -659,13 +659,22 @@ export function AmbiguityAnalysisPanel({
                   Statements across sources disagree; neither version is automatically chosen.
                 </p>
               </div>
-              {filteredConflicts.map((conf) => (
-                <ConflictCard
-                  key={conf.conflict_id}
-                  conflict={conf}
-                  onNavigateToSources={onNavigateToSources}
-                />
-              ))}
+              {filteredConflicts.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    title="No conflicts detected for the active filter"
+                    description="No source contradictions matched this priority filter in the current analysis."
+                  />
+                </Card>
+              ) : (
+                filteredConflicts.map((conf) => (
+                  <ConflictCard
+                    key={conf.conflict_id}
+                    conflict={conf}
+                    onNavigateToSources={onNavigateToSources}
+                  />
+                ))
+              )}
             </section>
           )}
 

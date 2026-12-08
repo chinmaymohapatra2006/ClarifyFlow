@@ -32,6 +32,7 @@ export function AppShell({
 }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const { resolvedTheme, toggleTheme } = useTheme();
   const auth = useOptionalAuth();
   const projectCtx = useOptionalActiveProject();
@@ -45,6 +46,16 @@ export function AppShell({
   const urlTab = searchParams.get("tab") ?? "capture";
   const activeProject = projectCtx?.activeProject ?? null;
   const resolvedProjectId = urlProjectId ?? activeProject?.projectId ?? null;
+
+  const handleSignOut = async () => {
+    if (!auth || signingOut) return;
+    setSigningOut(true);
+    try {
+      await auth.signOut();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -327,9 +338,10 @@ export function AppShell({
                   variant="outline"
                   size="sm"
                   aria-label="Sign out"
+                  disabled={signingOut}
                   onClick={() => {
                     setMobileNavOpen(false);
-                    void auth.signOut();
+                    void handleSignOut();
                   }}
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -390,7 +402,8 @@ export function AppShell({
                   variant="ghost"
                   size="sm"
                   aria-label="Sign out"
-                  onClick={() => void auth.signOut()}
+                  disabled={signingOut}
+                  onClick={() => void handleSignOut()}
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Sign Out</span>
