@@ -162,9 +162,7 @@ class ProjectService:
             category=payload.category,
             created_at=now,
             updated_at=now,
-            workflow_status=(
-                WorkflowStatus.INPUT_ADDED if sources else WorkflowStatus.NEW_PROJECT
-            ),
+            workflow_status=(WorkflowStatus.INPUT_ADDED if sources else WorkflowStatus.NEW_PROJECT),
             revision=1,
             analysis_stale=False,
             sources=sources,
@@ -181,9 +179,7 @@ class ProjectService:
         except RepositoryError as exc:
             raise self._map_repository_error(exc, "Unable to store project.") from exc
 
-    async def get_project(
-        self, project_id: str, *, owner_id: str | None = None
-    ) -> Project:
+    async def get_project(self, project_id: str, *, owner_id: str | None = None) -> Project:
         """Retrieve an owned project and its sources or raise 404."""
         try:
             project = await self._repository.get_project(project_id, owner_id=owner_id)
@@ -265,9 +261,7 @@ class ProjectService:
         except RepositoryError as exc:
             raise self._map_repository_error(exc, "Unable to update project.") from exc
 
-    async def delete_project(
-        self, project_id: str, *, owner_id: str | None = None
-    ) -> None:
+    async def delete_project(self, project_id: str, *, owner_id: str | None = None) -> None:
         """Delete an owned project and its draft sources or raise 404."""
         try:
             deleted = await self._repository.delete_project(project_id, owner_id=owner_id)
@@ -302,9 +296,7 @@ class ProjectService:
 
         created: SourceRecord | None = None
         try:
-            created = await self._repository.create_source(
-                project_id, source, owner_id=owner_id
-            )
+            created = await self._repository.create_source(project_id, source, owner_id=owner_id)
             next_status = (
                 WorkflowStatus.INPUT_ADDED
                 if project.workflow_status == WorkflowStatus.NEW_PROJECT
@@ -488,9 +480,7 @@ class ProjectService:
         """Delete one source and re-evaluate parent project workflow status."""
         project = await self.get_project(project_id, owner_id=owner_id)
         try:
-            deleted = await self._repository.delete_source(
-                project_id, source_id, owner_id=owner_id
-            )
+            deleted = await self._repository.delete_source(project_id, source_id, owner_id=owner_id)
         except RepositoryNotFoundError as exc:
             raise AppError(
                 f"Project '{project_id}' was not found.",
@@ -587,9 +577,7 @@ class ProjectService:
             }
         )
         try:
-            saved = await self._repository.update_project(
-                updated_project, owner_id=owner_id
-            )
+            saved = await self._repository.update_project(updated_project, owner_id=owner_id)
         except RepositoryError as exc:
             raise self._map_repository_error(exc, "Unable to update intake status.") from exc
 

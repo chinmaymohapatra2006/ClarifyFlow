@@ -339,9 +339,7 @@ def _provenance_for_req(
         src.client_confirmation == ClientConfirmationState.CLIENT_APPROVED
         for src in supporting_sources
     )
-    only_meeting = all(
-        src.source_type in MEETING_NOTE_SOURCE_TYPES for src in supporting_sources
-    )
+    only_meeting = all(src.source_type in MEETING_NOTE_SOURCE_TYPES for src in supporting_sources)
 
     if req.approval_state == ApprovalState.APPROVED and has_approved_src:
         conf = ClientConfirmationState.CLIENT_APPROVED
@@ -619,9 +617,7 @@ def _compose_deterministic_overview(
     if target_users and "to be confirmed" not in target_users.lower():
         parts.append(target_users)
     if exclusions:
-        parts.append(
-            f"Excluded from current scope: {', '.join(e.title for e in exclusions)}."
-        )
+        parts.append(f"Excluded from current scope: {', '.join(e.title for e in exclusions)}.")
     if pending_count > 0:
         parts.append(
             f"This draft remains pending review with {pending_count} open decision(s) "
@@ -1034,8 +1030,7 @@ def compose_deterministic_brief(
 
     for d in inputs.decisions:
         if (
-            d.decision_owner == DecisionOwner.DEVELOPER_PROPOSES
-            or d.proposed_solution
+            d.decision_owner == DecisionOwner.DEVELOPER_PROPOSES or d.proposed_solution
         ) and d.approval_state != ApprovalState.APPROVED:
             key = f"DEC:{d.decision_id}"
             seen_prop_keys.add(key)
@@ -1144,9 +1139,7 @@ def compose_deterministic_brief(
     if not objectives and inputs.project_description:
         objectives = [inputs.project_description.strip()]
 
-    target_users = _extract_target_users(
-        list(inputs.sources_by_id.values()), deduped_requirements
-    )
+    target_users = _extract_target_users(list(inputs.sources_by_id.values()), deduped_requirements)
     overview = _compose_deterministic_overview(
         title=inputs.title,
         description=inputs.project_description,

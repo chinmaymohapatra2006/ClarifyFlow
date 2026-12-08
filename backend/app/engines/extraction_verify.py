@@ -85,9 +85,7 @@ def verify_and_normalize_candidates(
             )
 
             short_ambiguous_repeat = (
-                len(exact_spans) == 1
-                and len(raw_ev.quoted_text.split()) <= 2
-                and ci_count > 1
+                len(exact_spans) == 1 and len(raw_ev.quoted_text.split()) <= 2 and ci_count > 1
             )
             is_ambiguous = len(exact_spans) > 1 or short_ambiguous_repeat
             occurrence_count = max(len(exact_spans), ci_count) if is_ambiguous else len(exact_spans)

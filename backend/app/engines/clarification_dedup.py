@@ -80,19 +80,14 @@ def canonical_topic_signature(topic_key: str, question_text: str) -> str:
     if any(w in lowered for w in ("fee", "fees", "charges", "commission", "who will cover")):
         return "topic:payment_fees"
     if any(
-        w in lowered
-        for w in ("payment gateway", "payment provider", "payment service", "gateway")
+        w in lowered for w in ("payment gateway", "payment provider", "payment service", "gateway")
     ):
         return "topic:payment_provider"
 
     if topic_key:
         return f"topic:{topic_key}"
 
-    tokens = [
-        tok
-        for tok in re.sub(r"[^a-z0-9\s]", " ", lowered).split()
-        if tok not in _STOP_WORDS
-    ]
+    tokens = [tok for tok in re.sub(r"[^a-z0-9\s]", " ", lowered).split() if tok not in _STOP_WORDS]
     return "tokens:" + "_".join(sorted(tokens)[:6])
 
 

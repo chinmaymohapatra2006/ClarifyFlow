@@ -122,9 +122,7 @@ def _renumber_candidates(candidates: list[ExtractionCandidate]) -> list[Extracti
         new_id = f"REQ-{idx:03d}"
         updated_evidence = [
             ev.model_copy(
-                update={
-                    "evidence": ev.evidence.model_copy(update={"requirement_id": new_id})
-                }
+                update={"evidence": ev.evidence.model_copy(update={"requirement_id": new_id})}
             )
             for ev in item.evidence
         ]

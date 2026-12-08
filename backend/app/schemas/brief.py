@@ -40,9 +40,7 @@ class DeliverableItem(BaseModel):
     source_ids: list[str] = Field(default_factory=list)
     approval_state: ApprovalState = Field(default=ApprovalState.NOT_APPROVED)
     review_status: ReviewStatus = Field(default=ReviewStatus.PENDING_REVIEW)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     requirement_revision: int = Field(default=1, ge=1)
     eligibility_reason: str = Field(default="")
 
@@ -58,9 +56,7 @@ class BriefScopeItem(BaseModel):
     scope_type: ScopeType
     approval_state: ApprovalState = Field(default=ApprovalState.NOT_APPROVED)
     review_status: ReviewStatus = Field(default=ReviewStatus.PENDING_REVIEW)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     decision_owner: DecisionOwner = Field(default=DecisionOwner.UNASSIGNED)
     priority: PriorityLevel = Field(default=PriorityLevel.IMPORTANT)
     evidence_ids: list[str] = Field(default_factory=list)
@@ -176,9 +172,7 @@ class BriefEvidenceLink(BaseModel):
     source_title: str = Field(default="")
     source_type: SourceType = Field(default=SourceType.WRITTEN_MESSAGE)
     evidence_origin: EvidenceOrigin = Field(default=EvidenceOrigin.CLIENT_DIRECT)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     requirement_id: str = Field(..., min_length=1)
     quoted_text: str = Field(default="")
     verification_status: EvidenceVerificationStatus = Field(
@@ -268,9 +262,7 @@ class BriefTraceabilityEntry(BaseModel):
     evidence_verification_status: EvidenceVerificationStatus = Field(
         default=EvidenceVerificationStatus.UNVERIFIED
     )
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     approval_state: ApprovalState = Field(default=ApprovalState.NOT_APPROVED)
     is_stale: bool = False
     warnings: list[str] = Field(default_factory=list)
@@ -478,9 +470,7 @@ class ProjectBrief(BaseModel):
     def enforce_draft_non_auto_approval(self) -> ProjectBrief:
         """Draft generation & brief editing cannot fabricate client brief approval."""
         if self.approval_state == ApprovalState.APPROVED:
-            raise ValueError(
-                "Engine 4 draft briefs cannot grant client approval ('approved')."
-            )
+            raise ValueError("Engine 4 draft briefs cannot grant client approval ('approved').")
         return self
 
 

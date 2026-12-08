@@ -397,7 +397,7 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
         title: srcRef,
         body: "",
         status_label: "",
-        owner_label: "",
+        owner_label: "N/A",
         priority: null,
         evidence_count: 0,
         source_titles: [],

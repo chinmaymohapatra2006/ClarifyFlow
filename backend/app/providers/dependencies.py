@@ -39,9 +39,7 @@ def build_ai_provider_manager(settings: Settings) -> AIProviderManager:
         providers=providers,
         primary_provider=AIProviderKind(settings.ai_primary_provider),
         fallback_provider=(
-            AIProviderKind(settings.ai_fallback_provider)
-            if settings.ai_fallback_provider
-            else None
+            AIProviderKind(settings.ai_fallback_provider) if settings.ai_fallback_provider else None
         ),
         enable_fallback=settings.ai_enable_fallback,
         mock_mode=settings.ai_mock_mode and settings.environment in {"development", "test"},

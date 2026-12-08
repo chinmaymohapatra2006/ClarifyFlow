@@ -237,9 +237,7 @@ async def evaluate_brief_dataset() -> BriefQualityReport:
             "tentative_future_scope": [
                 t.model_dump(mode="json") for t in brief.tentative_future_scope
             ],
-            "unresolved_decisions": [
-                d.model_dump(mode="json") for d in brief.unresolved_decisions
-            ],
+            "unresolved_decisions": [d.model_dump(mode="json") for d in brief.unresolved_decisions],
             "assumptions_and_proposals": [
                 p.model_dump(mode="json") for p in brief.assumptions_and_proposals
             ],
@@ -354,9 +352,7 @@ async def evaluate_brief_dataset() -> BriefQualityReport:
     omission = (
         0.0
         if expected_approved_total == 0
-        else round(
-            max(expected_approved_total - approved_tp, 0) / expected_approved_total, 4
-        )
+        else round(max(expected_approved_total - approved_tp, 0) / expected_approved_total, 4)
     )
 
     return BriefQualityReport(

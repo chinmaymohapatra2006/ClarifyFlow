@@ -42,8 +42,7 @@ class AIProvider(Protocol):
 
     kind: AIProviderKind
 
-    async def generate(self, request: ProviderRequest) -> ProviderResponse:
-        ...
+    async def generate(self, request: ProviderRequest) -> ProviderResponse: ...
 
 
 @runtime_checkable

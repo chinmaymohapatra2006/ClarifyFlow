@@ -69,9 +69,7 @@ def _extract_bearer_token(authorization: str | None) -> str:
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
     token = parts[1].strip()
-    if len(token) > MAX_BEARER_TOKEN_LENGTH or any(
-        ch.isspace() or ord(ch) < 32 for ch in token
-    ):
+    if len(token) > MAX_BEARER_TOKEN_LENGTH or any(ch.isspace() or ord(ch) < 32 for ch in token):
         raise AppError(
             "Malformed authentication bearer token.",
             code="UNAUTHORIZED",

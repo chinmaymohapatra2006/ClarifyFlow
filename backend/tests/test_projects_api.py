@@ -278,9 +278,7 @@ def test_error_handling_for_invalid_json_oversized_content_and_repo_failure(
 
     # Simulate unexpected repository failure without leaking raw exception trace
     class FailingRepo:
-        async def get_project(
-            self, project_id: str, *, owner_id: str | None = None
-        ) -> None:
+        async def get_project(self, project_id: str, *, owner_id: str | None = None) -> None:
             raise RepositoryError("internal-db-host-secret-connection-string")
 
     assert isinstance(FailingRepo(), ProjectRepository) is False

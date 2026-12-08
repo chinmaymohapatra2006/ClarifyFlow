@@ -266,9 +266,7 @@ def test_api_sequential_clothing_store_workflow_invalid_transitions_and_isolatio
 
         # Verify Brief IS NOW READY EVEN BEFORE Clarification generation or answers!
         wf_pre_clar = s2.json()["workflow"]
-        brf_stage = next(
-            st for st in wf_pre_clar["stages"] if st["stage"] == "brief_generation"
-        )
+        brf_stage = next(st for st in wf_pre_clar["stages"] if st["stage"] == "brief_generation")
         assert brf_stage["ready"] is True
 
         # Step 3: Clarifications (Engine 3)

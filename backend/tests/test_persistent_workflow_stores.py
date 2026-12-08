@@ -212,9 +212,7 @@ def test_supabase_e1_e2_and_workflow_ledger_persist_across_instance_restart() ->
         assert loaded_amb.analysis_id == "amb_persist_1"
         assert "Persisted in Supabase PostgreSQL" in loaded_amb.storage_notice
 
-        recent = await ledger2.get_recent_runs(
-            owner_id="user-a-uuid", project_id="proj_persist"
-        )
+        recent = await ledger2.get_recent_runs(owner_id="user-a-uuid", project_id="proj_persist")
         assert len(recent) == 1
         assert recent[0].run_id == "ext_persist_1"
         assert recent[0].status == "completed"

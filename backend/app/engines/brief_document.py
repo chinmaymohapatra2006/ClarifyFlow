@@ -605,9 +605,7 @@ class BriefMarkdownRenderer:
                         p
                         for p in (
                             f"[{_md_escape(item.priority)}]" if item.priority else "",
-                            f"Status: {_md_escape(item.status_label)}"
-                            if item.status_label
-                            else "",
+                            f"Status: {_md_escape(item.status_label)}" if item.status_label else "",
                             f"Owner: {_md_escape(item.owner_label)}" if item.owner_label else "",
                         )
                         if p

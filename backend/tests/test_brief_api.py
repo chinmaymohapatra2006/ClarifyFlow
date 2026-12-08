@@ -114,9 +114,7 @@ def _seed_clothing_store_pipeline(client: TestClient) -> tuple[str, list[str]]:
                     "extraction_category": "functional",
                     "scope_type": "positive_requirement",
                     "stated_actor": "client",
-                    "evidence": [
-                        {"source_id": sids[0], "quoted_text": "make online payments"}
-                    ],
+                    "evidence": [{"source_id": sids[0], "quoted_text": "make online payments"}],
                     "is_potential_conflict": False,
                     "conflict_note": None,
                 },
@@ -126,9 +124,7 @@ def _seed_clothing_store_pipeline(client: TestClient) -> tuple[str, list[str]]:
                     "extraction_category": "non_functional",
                     "scope_type": "positive_requirement",
                     "stated_actor": "client",
-                    "evidence": [
-                        {"source_id": sids[0], "quoted_text": "work on mobile devices"}
-                    ],
+                    "evidence": [{"source_id": sids[0], "quoted_text": "work on mobile devices"}],
                     "is_potential_conflict": False,
                     "conflict_note": None,
                 },
@@ -320,8 +316,7 @@ def test_section42_43_clothing_store_brief_editing_staleness_and_regeneration(
     reloaded = client.get(f"/api/projects/{pid}/briefs/{bid}")
     assert reloaded.status_code == 200
     assert (
-        reloaded.json()["overview"]
-        == "Updated internal overview for Clothing E-commerce Website."
+        reloaded.json()["overview"] == "Updated internal overview for Clothing E-commerce Website."
     )
 
     # Stale revision -> 409 REVISION_CONFLICT

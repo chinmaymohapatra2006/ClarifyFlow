@@ -177,9 +177,7 @@ class ReconciliationProposal(BaseModel):
     applied_to_draft: bool = False
     applied_at: datetime | None = None
     approval_state: ApprovalState = Field(default=ApprovalState.NOT_APPROVED)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     created_at: datetime
     updated_at: datetime
 
@@ -187,9 +185,7 @@ class ReconciliationProposal(BaseModel):
     def forbid_auto_client_approval(self) -> ReconciliationProposal:
         """Draft reconciliation proposals can never directly mark scope client-approved."""
         if self.approval_state == ApprovalState.APPROVED:
-            raise ValueError(
-                "Reconciliation proposals cannot grant client approval ('approved')."
-            )
+            raise ValueError("Reconciliation proposals cannot grant client approval ('approved').")
         if self.client_confirmation == ClientConfirmationState.CLIENT_APPROVED:
             raise ValueError(
                 "Reconciliation proposals cannot claim 'client_approved' confirmation."
@@ -218,9 +214,7 @@ class WorkingDraftRequirement(BaseModel):
     @model_validator(mode="after")
     def enforce_draft_approval_invariant(self) -> WorkingDraftRequirement:
         if self.approval_state == ApprovalState.APPROVED:
-            raise ValueError(
-                "Working draft updates cannot auto-approve requirements."
-            )
+            raise ValueError("Working draft updates cannot auto-approve requirements.")
         return self
 
 

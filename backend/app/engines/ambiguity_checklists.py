@@ -282,9 +282,7 @@ def evaluate_category_checklists(
         for c in candidates
         if c.scope_type != ScopeType.EXPLICIT_EXCLUSION and c.candidate_id not in blocked_ids
     ]
-    excluded_candidates = [
-        c for c in candidates if c.scope_type == ScopeType.EXPLICIT_EXCLUSION
-    ]
+    excluded_candidates = [c for c in candidates if c.scope_type == ScopeType.EXPLICIT_EXCLUSION]
 
     all_active_text = " ".join(f"{c.title} {c.description}" for c in active_non_excluded)
     all_excluded_text = " ".join(f"{c.title} {c.description}" for c in excluded_candidates)
@@ -313,9 +311,7 @@ def evaluate_category_checklists(
         if rule.excluded_by_keywords and _contains_any(all_active_text, rule.excluded_by_keywords):
             continue
 
-        has_explicit_unresolved = _contains_any(
-            all_active_text, rule.unresolved_override_keywords
-        )
+        has_explicit_unresolved = _contains_any(all_active_text, rule.unresolved_override_keywords)
         already_satisfied = bool(
             rule.satisfied_keywords and _contains_any(all_active_text, rule.satisfied_keywords)
         )
@@ -323,8 +319,7 @@ def evaluate_category_checklists(
             continue
 
         all_conditional_or_tentative = all(
-            c.is_tentative
-            or bool(_CONDITIONAL_TRIGGER_RE.search(f"{c.title} {c.description}"))
+            c.is_tentative or bool(_CONDITIONAL_TRIGGER_RE.search(f"{c.title} {c.description}"))
             for c in matching_cands
         )
 
@@ -336,9 +331,7 @@ def evaluate_category_checklists(
                 ChecklistCandidateMatch(
                     topic_id=rule.topic_id,
                     title=f"{rule.title} (if included in scope)",
-                    reason=(
-                        f"{rule.reason} Applies only if the conditional feature is approved."
-                    ),
+                    reason=(f"{rule.reason} Applies only if the conditional feature is approved."),
                     missing_issue_type="optional_preference",
                     related_requirement_ids=[c.candidate_id for c in matching_cands],
                     priority=PriorityLevel.PREFERENCE,

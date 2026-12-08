@@ -213,9 +213,7 @@ def finalize_reconciliation_outputs(
         completeness=det_bundle.completeness,
         addresses_question=det_bundle.addresses_question,
         interpreted_facts=facts,
-        remaining_uncertainties=list(
-            dict.fromkeys([*det_bundle.remaining_uncertainties])
-        ),
+        remaining_uncertainties=list(dict.fromkeys([*det_bundle.remaining_uncertainties])),
         detected_conflicts=det_bundle.detected_conflicts,
         cross_question_matches=cross_matches,
         follow_up_questions=list(dict.fromkeys([*det_bundle.follow_up_questions])),

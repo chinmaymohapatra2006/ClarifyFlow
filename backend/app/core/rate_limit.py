@@ -185,11 +185,7 @@ async def _enforce_bucket(
     request.state.rate_limit_decision = decision
 
     if not decision.allowed:
-        label = (
-            "AI inference"
-            if bucket == "ai"
-            else ("write" if bucket == "write" else "API")
-        )
+        label = "AI inference" if bucket == "ai" else ("write" if bucket == "write" else "API")
         raise RateLimitExceededError(
             f"Too many {label} requests. Please wait {decision.retry_after_seconds}s and retry.",
             retry_after_seconds=decision.retry_after_seconds,

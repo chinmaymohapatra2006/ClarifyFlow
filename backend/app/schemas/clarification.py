@@ -68,9 +68,7 @@ class ClarificationQuestion(BaseModel):
     developer_can_recommend: bool = Field(default=False)
     proposal_text: str | None = Field(default=None)
     approval_state: ApprovalState = Field(default=ApprovalState.NOT_APPROVED)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     latest_response_summary: str | None = Field(default=None)
     response_count: int = Field(default=0, ge=0)
     answer_completeness: (

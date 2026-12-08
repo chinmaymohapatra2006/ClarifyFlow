@@ -35,9 +35,7 @@ class ProjectRepository(Protocol):
         """Persist a new project and its initial sources atomically."""
         ...
 
-    async def get_project(
-        self, project_id: str, *, owner_id: str | None = None
-    ) -> Project | None:
+    async def get_project(self, project_id: str, *, owner_id: str | None = None) -> Project | None:
         """Retrieve a project and its sources by ID, or None if not found."""
         ...
 

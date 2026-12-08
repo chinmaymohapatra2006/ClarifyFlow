@@ -76,17 +76,13 @@ class InMemoryExtractionRunStore:
         if len(history) > MAX_RUN_HISTORY_PER_PROJECT:
             del history[:-MAX_RUN_HISTORY_PER_PROJECT]
 
-    async def get_latest_run(
-        self, owner_id: str, project_id: str
-    ) -> ExtractionRunResult | None:
+    async def get_latest_run(self, owner_id: str, project_id: str) -> ExtractionRunResult | None:
         history = self._runs.get((owner_id, project_id))
         if not history:
             return None
         return deepcopy(history[-1])
 
-    async def get_run_history(
-        self, owner_id: str, project_id: str
-    ) -> list[ExtractionRunResult]:
+    async def get_run_history(self, owner_id: str, project_id: str) -> list[ExtractionRunResult]:
         history = self._runs.get((owner_id, project_id), [])
         return [deepcopy(item) for item in history]
 
@@ -107,9 +103,7 @@ class InMemoryExtractionRunStore:
         self._in_flight[(owner_id, project_id, source_fingerprint)] = fut
         return fut
 
-    def clear_in_flight(
-        self, owner_id: str, project_id: str, source_fingerprint: str
-    ) -> None:
+    def clear_in_flight(self, owner_id: str, project_id: str, source_fingerprint: str) -> None:
         self._in_flight.pop((owner_id, project_id, source_fingerprint), None)
 
     async def clear(self) -> None:
@@ -132,9 +126,7 @@ def get_extraction_run_store(
     repository: Annotated[ProjectRepository, Depends(get_project_repository)],
 ) -> ExtractionRunStore:
     """Return memory or RLS-enforced Supabase extraction run store."""
-    if settings.storage_backend == "memory" or isinstance(
-        repository, InMemoryProjectRepository
-    ):
+    if settings.storage_backend == "memory" or isinstance(repository, InMemoryProjectRepository):
         return get_in_memory_extraction_run_store()
 
     if not settings.supabase_url or not settings.supabase_publishable_key:
@@ -237,9 +229,7 @@ class ExtractionService:
             shared_result = await asyncio.shield(in_flight)
             return shared_result.model_copy(update={"reused_in_flight": True})
 
-        owner_future = self._run_store.register_in_flight(
-            owner_id, project_id, initial_fingerprint
-        )
+        owner_future = self._run_store.register_in_flight(owner_id, project_id, initial_fingerprint)
 
         try:
             try:
@@ -282,8 +272,7 @@ class ExtractionService:
 
             post_fingerprint = compute_source_fingerprint(post_project.sources)
             modified_mid_flight = (
-                post_fingerprint != initial_fingerprint
-                or post_project.revision != project.revision
+                post_fingerprint != initial_fingerprint or post_project.revision != project.revision
             )
             if modified_mid_flight:
                 run_result = _mark_run_stale(

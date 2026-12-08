@@ -331,9 +331,7 @@ def analyze_recorded_responses(
                 return DeterministicInterpretationBundle(
                     completeness="conflicting",
                     addresses_question=True,
-                    interpreted_facts=[
-                        InterpretedFact(field="updated_preference", value=raw_text)
-                    ],
+                    interpreted_facts=[InterpretedFact(field="updated_preference", value=raw_text)],
                     remaining_uncertainties=[
                         "Previous and latest clarification responses differ; confirm final intent."
                     ],
@@ -672,9 +670,7 @@ def analyze_recorded_responses(
                     f"Page count ({digit}) provided, while exact names for {digit} pages "
                     "remain unspecified."
                 )
-                follow_ups.append(
-                    f"Could you list the exact {digit} pages you want included?"
-                )
+                follow_ups.append(f"Could you list the exact {digit} pages you want included?")
                 return DeterministicInterpretationBundle(
                     completeness="partial",
                     addresses_question=True,

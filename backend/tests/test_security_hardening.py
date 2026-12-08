@@ -268,8 +268,7 @@ def test_validation_bounds_enforce_source_and_section_note_limits() -> None:
     client, _identity, _repo = _setup_isolated_multi_user_app()
 
     too_many_sources = [
-        {"source_type": "written_message", "content": f"Requirement message {i}"}
-        for i in range(26)
+        {"source_type": "written_message", "content": f"Requirement message {i}"} for i in range(26)
     ]
     batch_res = client.post(
         "/api/projects",

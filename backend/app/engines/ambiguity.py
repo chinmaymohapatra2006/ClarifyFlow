@@ -258,9 +258,7 @@ class AmbiguityDetectionEngine:
 
         if len(valid_candidates) < len(handoff.candidates):
             skipped_count = len(handoff.candidates) - len(valid_candidates)
-            rejected.append(
-                f"Skipped {skipped_count} candidate(s) without verified evidence."
-            )
+            rejected.append(f"Skipped {skipped_count} candidate(s) without verified evidence.")
             warnings.append("Excluded invalid Engine 1 candidates prior to Engine 2 analysis.")
 
         classified_records = [

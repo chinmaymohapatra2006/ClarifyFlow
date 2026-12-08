@@ -24,6 +24,7 @@ class RepositoryConflictError(RepositoryError):
 class RepositoryUnavailableError(RepositoryError):
     """Raised when the backing database service cannot be reached or times out."""
 
+
 logger = logging.getLogger(__name__)
 
 

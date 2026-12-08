@@ -48,9 +48,7 @@ class ClarificationResponse(BaseModel):
     responded_by: str = Field(..., min_length=1)
     response_source_type: SourceType = Field(default=SourceType.WRITTEN_MESSAGE)
     provided_by_client_directly: bool = Field(default=False)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     approval_state: ApprovalState = Field(default=ApprovalState.NOT_APPROVED)
     responded_at: datetime
     creates_conflict: bool = Field(default=False)
@@ -60,9 +58,7 @@ class ClarificationResponse(BaseModel):
     def enforce_response_provenance_invariants(self) -> ClarificationResponse:
         """Prevent freelancer-entered answers from claiming verified client approval."""
         if self.approval_state == ApprovalState.APPROVED:
-            raise ValueError(
-                "Clarification response capture cannot mark a requirement approved."
-            )
+            raise ValueError("Clarification response capture cannot mark a requirement approved.")
         if (
             not self.provided_by_client_directly
             and self.client_confirmation == ClientConfirmationState.CLIENT_APPROVED
@@ -98,9 +94,7 @@ class DecisionRecord(BaseModel):
     recorded_response: str | None = Field(default=None)
     recorded_by: str | None = Field(default=None)
     response_source_type: SourceType | None = Field(default=None)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     approval_state: ApprovalState = Field(default=ApprovalState.AWAITING_APPROVAL)
     origin_of_decision: EvidenceOrigin = Field(default=EvidenceOrigin.AI_PROPOSED)
     review_status: ReviewStatus = Field(default=ReviewStatus.PENDING_REVIEW)

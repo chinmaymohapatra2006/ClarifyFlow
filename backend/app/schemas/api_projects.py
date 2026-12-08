@@ -28,9 +28,7 @@ class SourceCreateRequest(BaseModel):
     title: str | None = Field(default=None, max_length=MAX_SOURCE_TITLE_LENGTH)
     content: str = Field(..., min_length=1, max_length=MAX_SOURCE_CONTENT_LENGTH)
     entered_by: str = Field(default="freelancer", min_length=1, max_length=120)
-    client_confirmation: ClientConfirmationState = Field(
-        default=ClientConfirmationState.UNVERIFIED
-    )
+    client_confirmation: ClientConfirmationState = Field(default=ClientConfirmationState.UNVERIFIED)
     evidence_origin: EvidenceOrigin | None = Field(default=None)
     source_date: datetime | None = Field(default=None)
     filename: str | None = Field(default=None, max_length=255)
