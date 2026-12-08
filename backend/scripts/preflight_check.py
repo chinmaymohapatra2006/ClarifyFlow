@@ -78,12 +78,13 @@ def verify_fail_secure_boot() -> None:
         ),
     ):
         try:
-            Settings(**kwargs)  # type: ignore[arg-type]
+            Settings(_env_file=None, **kwargs)  # type: ignore[arg-type]
         except ValueError:
             continue
         raise RuntimeError(f"Fail-secure check failed: '{label}' was unexpectedly accepted.")
 
     prod_settings = Settings(
+        _env_file=None,
         environment="production",
         storage_backend="supabase",
         supabase_url="https://example.supabase.co",

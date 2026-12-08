@@ -49,7 +49,8 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
     blocks: BriefDocumentBlock[]
   ) => {
     const rawNote =
-      sectionNotes[section_id] ?? (section_id === "project_overview" ? sectionNotes.overview : undefined);
+      sectionNotes[section_id] ??
+      (section_id === "project_overview" ? sectionNotes.overview : undefined);
     const noteText = rawNote?.trim();
     const enrichedBlocks: BriefDocumentBlock[] = noteText
       ? [
@@ -395,8 +396,8 @@ export function buildFallbackBriefDocument(brief: ProjectBrief): ExportReadyBrie
       items: (brief.source_references ?? []).map((srcRef) => ({
         title: srcRef,
         body: "",
-        status_label: null,
-        owner_label: null,
+        status_label: "",
+        owner_label: "",
         priority: null,
         evidence_count: 0,
         source_titles: [],

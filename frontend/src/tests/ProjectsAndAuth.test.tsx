@@ -5,6 +5,7 @@ import { configureApiAuth } from "../api/client";
 import { listProjects } from "../api/projects";
 import { AppRoutes } from "../App";
 import { AuthProvider } from "../features/auth/AuthContext";
+import * as supabaseLib from "../lib/supabase";
 import { ToastProvider } from "../shared/components/ToastContext";
 import { ThemeProvider } from "../theme/ThemeContext";
 
@@ -64,29 +65,35 @@ describe("Saved Projects & Authentication Integration", () => {
   });
 
   it("gates /projects behind authentication when backend reports supabase storage mode", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-        if (url.endsWith("/api/config/storage-mode")) {
+    const supabaseSpy = vi.spyOn(supabaseLib, "getSupabaseClient").mockReturnValue(null);
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.endsWith("/api/config/storage-mode")) {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({ storage_backend: "supabase", auth_required: true }),
+            };
+          }
           return {
             ok: true,
             status: 200,
-            json: async () => ({ storage_backend: "supabase", auth_required: true }),
+            json: async () => ({ status: "ok", service: "clarifyflow-backend", version: "0.1.0" }),
           };
-        }
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ status: "ok", service: "clarifyflow-backend", version: "0.1.0" }),
-        };
-      })
-    );
+        })
+      );
 
-    renderApp("/projects");
+      renderApp("/projects");
 
-    await screen.findByText(/Sign in to access your private saved projects\./i);
-    expect(screen.getByText(/Authentication Configuration Required/i)).toBeInTheDocument();
+      await screen.findByText(/Sign in to access your private saved projects\./i);
+      expect(screen.getByText(/Authentication Configuration Required/i)).toBeInTheDocument();
+    } finally {
+      supabaseSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renders empty state and saved project actions in memory mode", async () => {

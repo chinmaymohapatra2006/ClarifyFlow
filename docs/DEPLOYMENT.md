@@ -28,7 +28,7 @@ Browser (HTTPS)
 - **Repository Root**: `.`
 - **Frontend Root**: `frontend/` (Node.js 20+, `package-lock.json`, Vite `7.3.x`, React `19.x`)
 - **Backend Root**: `backend/` (Python `>=3.11`, tested on `3.13.5`, `backend/requirements.txt`, `backend/.python-version`)
-- **Database Migrations**: `supabase/migrations/0001_*.sql` through `0006_*.sql`
+- **Database Migrations**: `supabase/migrations/0001_*.sql` through `0007_*.sql`
 - **Deployment Blueprints**: `frontend/vercel.json`, `render.yaml`, `backend/Dockerfile`, `.github/workflows/ci.yml`
 
 ---
@@ -43,12 +43,13 @@ Apply migrations sequentially against your target Supabase PostgreSQL project **
 4. `supabase/migrations/0004_engine4_project_briefs.sql` (`project_briefs`, `project_brief_revisions`)
 5. `supabase/migrations/0005_security_and_integrity_hardening.sql` (revokes `anon` table access, locks function `search_path`, enforces cross-project triggers & composite indexes)
 6. `supabase/migrations/0006_persistent_extraction_ambiguity_workflow.sql` (`extraction_runs`, `ambiguity_runs`, `workflow_run_ledger` + RLS & source-staleness triggers)
+7. `supabase/migrations/0007_audit_remediation_integrity_and_rpcs.sql` (`workflow_run_ledger` PK fix, `mark_project_analysis_stale()` fix, `clarification_questions` columns, cross-project triggers, and 4 `SECURITY INVOKER` atomic RPCs)
 
 **Applying via Supabase CLI (linked to target project):**
 ```powershell
 supabase db push
 ```
-Or paste each file in strict `0001` -> `0006` order into Supabase Dashboard **SQL Editor**.
+Or paste each file in strict `0001` -> `0007` order into Supabase Dashboard **SQL Editor**.
 
 ### Supabase Authentication Redirect Configuration
 In Supabase Dashboard → **Authentication** → **URL Configuration**:
@@ -167,11 +168,11 @@ Automated GitHub Actions CI is defined in `.github/workflows/ci.yml` targeting `
 
 ### Common Errors
 - **Browser CORS error**: Confirm Render `CORS_ORIGINS` matches Vercel exact origin (`https://...` without trailing slash).
-- **401 Unauthorized after login**: Verify Vercel `VITE_SUPABASE_URL` and Render `SUPABASE_URL` point to the identical Supabase project and migrations `0001`–`0006` are applied.
-- **503 Database unavailable / RLS errors**: Verify `supabase_url` uses HTTPS and all 6 SQL migrations ran cleanly.
+- **401 Unauthorized after login**: Verify Vercel `VITE_SUPABASE_URL` and Render `SUPABASE_URL` point to the identical Supabase project and migrations `0001`–`0007` are applied.
+- **503 Database unavailable / RLS errors**: Verify `supabase_url` uses HTTPS and all 7 SQL migrations ran cleanly.
 - **Vite client-route 404 on refresh**: Verify Vercel Root Directory is `frontend/` so `frontend/vercel.json` rewrites are active.
 
 ### Rollback Procedure
 1. **Frontend (Vercel)**: Promote the previous known-good deployment cleanly in Vercel Deployments UI (`Instant Rollback`).
 2. **Backend (Render)**: Trigger manual redeploy of the prior verified Git commit SHA / release in Render Dashboard.
-3. **Database (Supabase)**: Migrations `0001`–`0006` are strictly additive. Never run destructive `DROP TABLE` / `supabase db reset` on production; fix forward via a new migration if schema adjustment is required after restoring application code.
+3. **Database (Supabase)**: Migrations `0001`–`0007` are strictly additive. Never run destructive `DROP TABLE` / `supabase db reset` on production; fix forward via a new migration if schema adjustment is required after restoring application code.

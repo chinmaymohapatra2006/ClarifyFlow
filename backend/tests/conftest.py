@@ -1,5 +1,7 @@
 """Shared pytest fixtures for ClarifyFlow backend tests."""
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -35,6 +37,21 @@ from app.services.extraction_service import (
     InMemoryExtractionRunStore,
     get_extraction_run_store,
 )
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _isolate_settings_from_local_dotenv() -> Iterator[None]:
+    """Prevent a developer's local backend/.env from polluting deterministic unit tests."""
+    from app.core.config import get_settings
+
+    original_env_file = Settings.model_config.get("env_file")
+    Settings.model_config["env_file"] = None
+    get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        Settings.model_config["env_file"] = original_env_file
+        get_settings.cache_clear()
 
 
 @pytest.fixture

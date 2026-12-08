@@ -194,6 +194,20 @@ def test_production_config_fails_securely_on_unsafe_settings() -> None:
     assert "strict-transport-security" in ready.headers
 
 
+def test_cors_origins_env_parses_comma_separated_and_json_values(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("STORAGE_BACKEND", "memory")
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173, http://127.0.0.1:5173")
+    csv_settings = Settings(_env_file=None)
+    assert csv_settings.cors_origins == ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    monkeypatch.setenv("CORS_ORIGINS", '["https://clarifyflow.vercel.app"]')
+    json_settings = Settings(_env_file=None)
+    assert json_settings.cors_origins == ["https://clarifyflow.vercel.app"]
+
+
 def test_bearer_token_validation_and_malformed_token_rejection() -> None:
     with pytest.raises(AppError) as bad_ctrl:
         _extract_bearer_token("Bearer abc\ndef")

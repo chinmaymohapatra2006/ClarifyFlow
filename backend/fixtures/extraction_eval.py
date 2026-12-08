@@ -263,7 +263,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Run against configured live AI providers instead of deterministic MockProvider fixtures.",
+        help=(
+            "Run against configured live AI providers instead of deterministic "
+            "MockProvider fixtures."
+        ),
     )
     args = parser.parse_args()
 

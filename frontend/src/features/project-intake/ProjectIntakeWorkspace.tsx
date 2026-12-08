@@ -255,9 +255,7 @@ export function ProjectIntakeWorkspace({
     projectId: draft.project_id,
     isBackendSynced: draft.isBackendSynced,
     sourcesSignature,
-    enabled:
-      mainTab === "clarifications" ||
-      hasWorkflowStageData("clarification_responses"),
+    enabled: mainTab === "clarifications" || hasWorkflowStageData("clarification_responses"),
   });
 
   const projectBrief = useProjectBrief({
