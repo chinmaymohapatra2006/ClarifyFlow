@@ -4,6 +4,7 @@ export interface CardProps extends HTMLAttributes<HTMLElement> {
   title?: string;
   subtitle?: string;
   interactive?: boolean;
+  noPadding?: boolean;
   children: ReactNode;
 }
 
@@ -11,13 +12,16 @@ export function Card({
   title,
   subtitle,
   interactive = false,
+  noPadding = false,
   children,
   className = "",
   ...props
 }: CardProps) {
   return (
     <section
-      className={`rounded-[var(--cf-radius-lg)] border border-[var(--cf-border)] bg-[var(--cf-surface)] p-5 sm:p-6 shadow-[var(--cf-shadow-xs)] ${
+      className={`rounded-[var(--cf-radius-lg)] border border-[var(--cf-border)] bg-[var(--cf-surface)] ${
+        noPadding ? "" : "p-5 sm:p-6"
+      } shadow-[var(--cf-shadow-xs)] ${
         interactive
           ? "transition-colors duration-150 hover:border-[var(--cf-border-strong)] hover:bg-[var(--cf-surface-hover)]"
           : ""

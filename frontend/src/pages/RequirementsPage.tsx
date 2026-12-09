@@ -12,6 +12,7 @@ export function RequirementsPage() {
     <AppShell pageTitle="Requirements" headerStatus={<ConnectivityBadge state={state} />}>
       <RequireAuthGate>
         <ProjectStageDirectory
+          pageHeading="Requirements"
           title="Extracted Requirements & Evidence (Engine 1)"
           description="Select a project to run Engine 1 requirement extraction, inspect extracted candidates, and verify exact quotations against original client sources."
           targetTab="extract"

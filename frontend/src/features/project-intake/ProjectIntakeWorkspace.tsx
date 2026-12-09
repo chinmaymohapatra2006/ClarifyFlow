@@ -386,54 +386,65 @@ export function ProjectIntakeWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={isSubmitting}
-          onClick={() => {
-            pendingInitialLoadRef.current = false;
-            pendingUrlTabRef.current = null;
-            syncedProjectIdRef.current = null;
-            resetDraft();
-            projectCtx?.clearActiveProject();
-            setShowProjectErrors(false);
-            setMainTab("capture");
-            setSourceEditorTab("written");
-            setWorkspaceEpoch((n) => n + 1);
-            const cleared = new URLSearchParams(searchParams);
-            cleared.delete("projectId");
-            cleared.delete("tab");
-            cleared.delete("new");
-            setSearchParams(cleared, { replace: true });
-          }}
-        >
-          <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>New Draft</span>
-        </Button>
-        {draft.isBackendSynced && (
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words text-2xl font-bold tracking-tight text-[var(--cf-text-primary)] sm:text-3xl">
+            {draft.isBackendSynced
+              ? draft.metadata.title || "Active Project"
+              : "New Project Intake"}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--cf-text-muted)]">
+            {draft.isBackendSynced ? "Current Project" : "New Project Workspace"}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
             variant="outline"
             size="sm"
             disabled={isSubmitting}
-            onClick={() => setDeleteDialogOpen(true)}
+            onClick={() => {
+              pendingInitialLoadRef.current = false;
+              pendingUrlTabRef.current = null;
+              syncedProjectIdRef.current = null;
+              resetDraft();
+              projectCtx?.clearActiveProject();
+              setShowProjectErrors(false);
+              setMainTab("capture");
+              setSourceEditorTab("written");
+              setWorkspaceEpoch((n) => n + 1);
+              const cleared = new URLSearchParams(searchParams);
+              cleared.delete("projectId");
+              cleared.delete("tab");
+              cleared.delete("new");
+              setSearchParams(cleared, { replace: true });
+            }}
           >
-            <Trash2 className="h-3.5 w-3.5 text-[var(--cf-danger)]" aria-hidden="true" />
-            <span>Delete Project</span>
+            <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New Draft</span>
           </Button>
-        )}
+          {draft.isBackendSynced && (
+            <Button
+              variant="dangerOutline"
+              size="sm"
+              disabled={isSubmitting}
+              onClick={() => setDeleteDialogOpen(true)}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Delete Project</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Active Project & Switcher */}
-      <Card
-        title={
-          draft.isBackendSynced ? draft.metadata.title || "Active Project" : "New Project Workspace"
-        }
-        subtitle="Switch between saved projects or create a new draft."
-      >
+      <Card>
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-[var(--cf-text-secondary)]">
+                Switch between saved projects or create a new draft.
+              </span>
               <Badge tone={draft.isBackendSynced ? "success" : "neutral"}>
                 {draft.isBackendSynced
                   ? `Active Backend Project: ${draft.project_id}`
@@ -476,7 +487,7 @@ export function ProjectIntakeWorkspace({
                 return (
                   <Button
                     key={item.project_id}
-                    variant={isActive ? "primary" : "outline"}
+                    variant={isActive ? "soft" : "outline"}
                     size="sm"
                     disabled={isSubmitting}
                     onClick={async () => {

@@ -12,6 +12,7 @@ export function ClarificationsPage() {
     <AppShell pageTitle="Clarifications" headerStatus={<ConnectivityBadge state={state} />}>
       <RequireAuthGate>
         <ProjectStageDirectory
+          pageHeading="Clarifications"
           title="Client Clarifications & Decision Ownership (Engine 3)"
           description="Open a project workspace to review Engine 2 unresolved items, generate prioritized questions, assign Decision Ownership, record client notes, and review reconciliation proposals."
           targetTab="clarifications"

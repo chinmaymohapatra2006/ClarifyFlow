@@ -1,5 +1,5 @@
-import { Lock, LogIn, UserPlus } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Check, Copy, Lock, LogIn, UserPlus } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { getSupabaseClient } from "../../lib/supabase";
 import { Button } from "../../shared/components/Button";
 import { Card } from "../../shared/components/Card";
@@ -17,6 +17,33 @@ export function AuthPanel() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [copiedField, setCopiedField] = useState<"email" | "password" | null>(null);
+
+  useEffect(() => {
+    if (!copiedField) return;
+    const timer = window.setTimeout(() => setCopiedField(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copiedField]);
+
+  const handleCopyCredential = async (field: "email" | "password", value: string) => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      notify({
+        tone: "info",
+        title: field === "email" ? "Demo email copied" : "Demo password copied",
+      });
+    } catch {
+      notify({
+        tone: "warning",
+        title: "Unable to copy automatically",
+        message: "Select and copy the credential text manually.",
+      });
+    }
+  };
 
   const supabaseConfigured = getSupabaseClient() !== null;
 
@@ -144,6 +171,66 @@ export function AuthPanel() {
             </Button>
           </div>
         </form>
+
+        {mode === "signin" ? (
+          <div className="mt-5 rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/60 p-3.5 text-xs">
+            <p className="font-semibold text-[var(--cf-text-primary)]">Demo Credentials</p>
+            <div className="mt-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 truncate">
+                  <span className="text-[var(--cf-text-muted)]">Email: </span>
+                  <code className="font-mono text-[var(--cf-text-primary)] select-all">
+                    dev@gmail.com
+                  </code>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Copy demo email"
+                  title="Copy demo email"
+                  onClick={() => void handleCopyCredential("email", "dev@gmail.com")}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--cf-radius-sm)] border border-[var(--cf-border)] bg-[var(--cf-surface)] text-[var(--cf-text-secondary)] hover:bg-[var(--cf-surface-hover)] hover:text-[var(--cf-text-primary)] cursor-pointer transition-colors"
+                >
+                  {copiedField === "email" ? (
+                    <Check
+                      className="h-3.5 w-3.5 text-[var(--cf-success-text)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 truncate">
+                  <span className="text-[var(--cf-text-muted)]">Password: </span>
+                  <code className="font-mono text-[var(--cf-text-primary)] select-all">
+                    12345678
+                  </code>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Copy demo password"
+                  title="Copy demo password"
+                  onClick={() => void handleCopyCredential("password", "12345678")}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--cf-radius-sm)] border border-[var(--cf-border)] bg-[var(--cf-surface)] text-[var(--cf-text-secondary)] hover:bg-[var(--cf-surface-hover)] hover:text-[var(--cf-text-primary)] cursor-pointer transition-colors"
+                >
+                  {copiedField === "password" ? (
+                    <Check
+                      className="h-3.5 w-3.5 text-[var(--cf-success-text)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-4 text-center text-xs text-[var(--cf-text-muted)]">
+            Reviewers can switch to Sign in to view and use the demo credentials.
+          </p>
+        )}
       </Card>
     </div>
   );

@@ -77,7 +77,7 @@ export function OverviewPage() {
   const [projectsError, setProjectsError] = useState<string | null>(null);
   const [featuredWorkflow, setFeaturedWorkflow] = useState<WorkflowStatusResponse | null>(null);
 
-  const authReady = !auth?.authRequired || Boolean(auth?.session);
+  const authReady = !auth?.isLoading && (!auth?.authRequired || Boolean(auth?.session));
 
   const loadDashboardData = useCallback(async () => {
     if (!authReady) {
@@ -153,9 +153,10 @@ export function OverviewPage() {
   return (
     <AppShell pageTitle="Overview" headerStatus={<ConnectivityBadge state={state} />}>
       <div className="space-y-6">
-        <Card>
+        <Card className="border-[#c7d2fe]/70 bg-gradient-to-br from-[#eef2ff]/90 via-[#f5f3ff]/75 to-[var(--cf-surface)] dark:border-[var(--cf-border)] dark:from-[var(--cf-primary-subtle)]/35 dark:via-[var(--cf-surface)] dark:to-[var(--cf-surface)]">
           <CardHeader>
-            <CardTitle className="text-xl sm:text-2xl">
+            <p className="text-xs font-semibold text-[var(--cf-primary)]">Overview</p>
+            <CardTitle className="text-xl font-bold tracking-tight sm:text-2xl">
               Turn unclear client requests into clear project requirements.
             </CardTitle>
             <CardDescription className="cf-prose-width text-sm sm:text-base">
@@ -218,7 +219,20 @@ export function OverviewPage() {
           <Card aria-labelledby="active-dashboard-heading">
             <div className="space-y-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-2">
+                  <div>
+                    <h2
+                      id="active-dashboard-heading"
+                      className="break-words text-lg font-bold text-[var(--cf-text-primary)] sm:text-xl"
+                    >
+                      {featuredProject.title}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[var(--cf-text-muted)]">
+                      Last updated {formatTimestamp(featuredProject.updated_at)} ·{" "}
+                      {featuredProject.source_count} source
+                      {featuredProject.source_count === 1 ? "" : "s"} recorded
+                    </p>
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="neutral">{getCategoryLabel(featuredProject.category)}</Badge>
                     <Badge tone="neutral">
@@ -236,17 +250,6 @@ export function OverviewPage() {
                       </Badge>
                     )}
                   </div>
-                  <h2
-                    id="active-dashboard-heading"
-                    className="break-words text-lg font-semibold text-[var(--cf-text-primary)]"
-                  >
-                    {featuredProject.title}
-                  </h2>
-                  <p className="text-xs text-[var(--cf-text-muted)]">
-                    Last updated {formatTimestamp(featuredProject.updated_at)} ·{" "}
-                    {featuredProject.source_count} source
-                    {featuredProject.source_count === 1 ? "" : "s"} recorded
-                  </p>
                 </div>
 
                 <Link
@@ -264,30 +267,32 @@ export function OverviewPage() {
 
               {featuredWorkflow && (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/40 p-3">
-                    <p className="text-xs text-[var(--cf-text-muted)]">Current Stage</p>
-                    <p className="mt-0.5 text-sm font-semibold text-[var(--cf-text-primary)]">
+                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-primary)]/25 bg-[var(--cf-primary-subtle)]/75 p-3.5">
+                    <p className="text-xs font-medium text-[var(--cf-primary)]">Current Stage</p>
+                    <p className="mt-1 text-base font-bold text-[var(--cf-primary)]">
                       {currentStage?.label ?? "Project Intake"}
                     </p>
-                    <p className="text-xs text-[var(--cf-text-secondary)]">
+                    <p className="mt-0.5 text-xs text-[var(--cf-text-secondary)]">
                       {currentStage ? formatStageStatus(currentStage.status) : "Ready"}
                     </p>
                   </div>
 
-                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/40 p-3">
+                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/45 p-3.5">
                     <p className="text-xs text-[var(--cf-text-muted)]">Sources</p>
-                    <p className="mt-0.5 text-sm font-semibold text-[var(--cf-text-primary)]">
+                    <p className="mt-1 text-base font-bold text-[var(--cf-text-primary)]">
                       {featuredWorkflow.source_count}
                     </p>
-                    <p className="text-xs text-[var(--cf-text-secondary)]">Captured records</p>
+                    <p className="mt-0.5 text-xs text-[var(--cf-text-secondary)]">
+                      Captured records
+                    </p>
                   </div>
 
-                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/40 p-3">
+                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/45 p-3.5">
                     <p className="text-xs text-[var(--cf-text-muted)]">Clarifications</p>
-                    <p className="mt-0.5 text-sm font-semibold text-[var(--cf-text-primary)]">
+                    <p className="mt-1 text-base font-bold text-[var(--cf-text-primary)]">
                       {clarificationStage ? clarificationStage.item_count : 0}
                     </p>
-                    <p className="text-xs text-[var(--cf-text-secondary)]">
+                    <p className="mt-0.5 text-xs text-[var(--cf-text-secondary)]">
                       {analysisStage?.status === "completed"
                         ? featuredWorkflow.zero_issues_outcome
                           ? "No open gaps found"
@@ -296,12 +301,12 @@ export function OverviewPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/40 p-3">
+                  <div className="rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/45 p-3.5">
                     <p className="text-xs text-[var(--cf-text-muted)]">Brief Status</p>
-                    <p className="mt-0.5 text-sm font-semibold text-[var(--cf-text-primary)]">
+                    <p className="mt-1 text-base font-bold text-[var(--cf-text-primary)]">
                       {briefStage ? formatStageStatus(briefStage.status) : "Not Started"}
                     </p>
-                    <p className="text-xs text-[var(--cf-text-secondary)]">
+                    <p className="mt-0.5 text-xs text-[var(--cf-text-secondary)]">
                       {formatApprovalState(featuredWorkflow.brief_approval_state)}
                     </p>
                   </div>

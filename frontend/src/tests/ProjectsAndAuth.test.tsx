@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { configureApiAuth } from "../api/client";
 import { listProjects } from "../api/projects";
 import { AppRoutes } from "../App";
+import { AuthPanel } from "../features/auth/AuthPanel";
 import { AuthProvider } from "../features/auth/AuthContext";
 import * as supabaseLib from "../lib/supabase";
 import { ToastProvider } from "../shared/components/ToastContext";
@@ -157,5 +158,56 @@ describe("Saved Projects & Authentication Integration", () => {
         screen.getByText("No projects yet. Create your first ClarifyFlow project.")
       ).toBeInTheDocument();
     });
+  });
+
+  it("displays demo credentials with working copy buttons on Sign In and directs reviewers on Sign Up", async () => {
+    const supabaseSpy = vi.spyOn(supabaseLib, "getSupabaseClient").mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+        onAuthStateChange: vi.fn().mockReturnValue({
+          data: { subscription: { unsubscribe: vi.fn() } },
+        }),
+      },
+    } as unknown as ReturnType<typeof supabaseLib.getSupabaseClient>);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", {
+      ...window.navigator,
+      clipboard: { writeText },
+    });
+
+    try {
+      render(
+        <ThemeProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <MemoryRouter>
+                <AuthPanel />
+              </MemoryRouter>
+            </AuthProvider>
+          </ToastProvider>
+        </ThemeProvider>
+      );
+
+      expect(screen.getByText("Demo Credentials")).toBeInTheDocument();
+      expect(screen.getByText("dev@gmail.com")).toBeInTheDocument();
+      expect(screen.getByText("12345678")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Copy demo email" }));
+      fireEvent.click(screen.getByRole("button", { name: "Copy demo password" }));
+
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledWith("dev@gmail.com");
+        expect(writeText).toHaveBeenCalledWith("12345678");
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /Need an account\? Sign up/i }));
+      expect(
+        screen.getByText(/Reviewers can switch to Sign in to view and use the demo credentials\./i)
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Create Account/i })).toBeInTheDocument();
+    } finally {
+      supabaseSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

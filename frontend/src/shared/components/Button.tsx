@@ -1,7 +1,8 @@
 import { Loader2 } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
+export type ButtonVariant =
+  "primary" | "secondary" | "soft" | "outline" | "ghost" | "dangerOutline" | "destructive";
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -17,10 +18,13 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "bg-[var(--cf-primary)] text-[var(--cf-primary-foreground)] hover:bg-[var(--cf-primary-hover)] border-transparent shadow-xs",
   secondary:
     "bg-[var(--cf-surface-muted)] text-[var(--cf-text-primary)] hover:bg-[var(--cf-border)] border-transparent",
+  soft: "bg-[var(--cf-primary-subtle)] text-[var(--cf-primary)] hover:bg-[#e0e7ff] dark:hover:bg-[#312e81]/60 border-[var(--cf-primary)]/20",
   outline:
     "bg-[var(--cf-surface)] text-[var(--cf-text-primary)] hover:bg-[var(--cf-surface-hover)] border-[var(--cf-border-strong)]",
   ghost:
     "bg-transparent text-[var(--cf-text-secondary)] hover:bg-[var(--cf-surface-muted)] border-transparent",
+  dangerOutline:
+    "bg-[var(--cf-danger-bg)] text-[var(--cf-danger-text)] hover:bg-[#fee2e2] dark:hover:bg-[#7f1d1d]/60 border-[var(--cf-danger-border)]",
   destructive:
     "bg-[var(--cf-danger)] text-white hover:bg-[var(--cf-danger-hover)] border-transparent shadow-xs",
 };

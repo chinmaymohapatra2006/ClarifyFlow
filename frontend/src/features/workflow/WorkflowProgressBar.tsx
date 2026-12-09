@@ -61,18 +61,19 @@ function statusLabel(status: WorkflowStageStatus): string {
   }
 }
 
-function statusBadgeTone(status: WorkflowStageStatus): "neutral" | "success" | "warning" | "error" {
+function statusTextClass(status: WorkflowStageStatus): string {
   switch (status) {
     case "completed":
-      return "success";
+      return "text-[var(--cf-success-text)]";
     case "failed":
-      return "error";
+      return "text-[var(--cf-danger-text)]";
     case "stale":
+      return "text-[var(--cf-warning-text)]";
     case "ready":
     case "running":
-      return "warning";
+      return "text-[var(--cf-primary)]";
     default:
-      return "neutral";
+      return "text-[var(--cf-text-secondary)]";
   }
 }
 
@@ -146,33 +147,22 @@ export function WorkflowProgressBar({
     recommendedActions.length > 0 ? recommendedActions : otherActions.slice(0, 2);
 
   return (
-    <Card className="space-y-3" aria-labelledby="workflow-orchestrator-heading">
+    <Card className="space-y-4" aria-labelledby="workflow-orchestrator-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              id="workflow-orchestrator-heading"
-              className="text-sm font-semibold text-[var(--cf-text-primary)]"
-            >
-              Discovery &amp; Clarification Workflow
-            </h2>
-            {workflow && (
-              <>
-                <Badge tone="neutral">
-                  Approval: {(workflow.brief_approval_state ?? "not_approved").replace("_", " ")}
-                </Badge>
-                {workflow.zero_issues_outcome && (
-                  <Badge tone="success">Zero Unresolved Issues</Badge>
-                )}
-              </>
-            )}
-          </div>
-          {currentStageState && (
-            <p className="text-xs text-[var(--cf-text-secondary)]">
-              Current stage: <strong>{currentStageState.label}</strong> (
-              {statusLabel(currentStageState.status)})
-              {currentStageState.notes[0] ? ` — ${currentStageState.notes[0]}` : ""}
-            </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2
+            id="workflow-orchestrator-heading"
+            className="text-base font-semibold text-[var(--cf-text-primary)]"
+          >
+            Discovery &amp; Clarification Workflow
+          </h2>
+          {workflow && (
+            <>
+              <Badge tone="neutral">
+                Approval: {(workflow.brief_approval_state ?? "not_approved").replace("_", " ")}
+              </Badge>
+              {workflow.zero_issues_outcome && <Badge tone="success">Zero Unresolved Issues</Badge>}
+            </>
           )}
         </div>
 
@@ -189,6 +179,42 @@ export function WorkflowProgressBar({
           <span>Sync Workflow</span>
         </Button>
       </div>
+
+      {workflow && (currentStageState || displayActions.length > 0) && (
+        <div className="flex flex-col gap-3 rounded-[var(--cf-radius-md)] border border-[var(--cf-primary)]/20 bg-[var(--cf-primary-subtle)]/55 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-0.5 text-xs">
+            {currentStageState && (
+              <p className="font-semibold text-[var(--cf-primary)]">
+                Current stage: {currentStageState.label} ({statusLabel(currentStageState.status)})
+                {currentStageState.notes[0] ? ` — ${currentStageState.notes[0]}` : ""}
+              </p>
+            )}
+            {displayActions.length > 0 && (
+              <p className="text-[var(--cf-text-secondary)]">
+                <span className="font-medium text-[var(--cf-text-primary)]">Contextual next: </span>
+                {displayActions[0].description}
+              </p>
+            )}
+          </div>
+          {displayActions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {displayActions.map((act) => (
+                <Button
+                  key={act.action_id}
+                  variant={act.is_recommended ? "primary" : "outline"}
+                  size="sm"
+                  isLoading={isRunningStep && act.method === "POST"}
+                  disabled={isRunningStep}
+                  onClick={() => void onExecuteAction(act)}
+                >
+                  <span>{act.label}</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {error && (
         <div
@@ -227,7 +253,7 @@ export function WorkflowProgressBar({
 
       {workflow && Array.isArray(workflow.stages) && workflow.stages.length > 0 && (
         <nav aria-label="Project Workflow Progress">
-          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
+          <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
             {workflow.stages.map((stage, index) => {
               const tabId = STAGE_TO_TAB[stage.stage];
               const isCurrent = stage.stage === workflow.current_stage;
@@ -240,68 +266,58 @@ export function WorkflowProgressBar({
                     aria-current={isCurrent ? "step" : undefined}
                     aria-label={`${index + 1}. ${stage.label} — ${statusLabel(stage.status)}`}
                     onClick={() => onSelectTab(tabId)}
-                    className={`flex h-full w-full flex-col justify-between gap-1.5 rounded-[var(--cf-radius-md)] border p-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cf-primary)] ${
+                    className={`flex h-full w-full flex-col justify-between gap-1.5 rounded-[var(--cf-radius-md)] border p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cf-primary)] ${
                       isCurrent
-                        ? "border-[var(--cf-primary)] bg-[var(--cf-primary-subtle)]/40"
+                        ? "border-[var(--cf-primary)]/45 bg-[var(--cf-primary-subtle)]/70"
                         : isFocusedTab
-                          ? "border-[var(--cf-text-secondary)] bg-[var(--cf-surface-muted)]/30"
+                          ? "border-[var(--cf-border-strong)] bg-[var(--cf-surface-muted)]/35"
                           : "border-[var(--cf-border)] bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-muted)]/20"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-medium text-[var(--cf-text-muted)]">
-                        Step {index + 1}
-                      </span>
-                      <StageStatusIcon status={stage.status} />
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            isCurrent ? "text-[var(--cf-primary)]" : "text-[var(--cf-text-muted)]"
+                          }`}
+                        >
+                          Step {index + 1}
+                        </span>
+                        {!isCurrent && <StageStatusIcon status={stage.status} />}
+                      </div>
+                      <div
+                        className={`text-xs font-semibold ${
+                          isCurrent ? "text-[var(--cf-primary)]" : "text-[var(--cf-text-primary)]"
+                        }`}
+                      >
+                        {stage.label}
+                      </div>
                     </div>
-                    <div className="text-xs font-semibold text-[var(--cf-text-primary)]">
-                      {stage.label}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1">
-                      <Badge tone={statusBadgeTone(stage.status)}>
+                    <div className="space-y-1">
+                      <p
+                        className={`text-[11px] font-semibold ${
+                          isCurrent ? "text-[var(--cf-primary)]" : statusTextClass(stage.status)
+                        }`}
+                      >
                         {statusLabel(stage.status)}
-                      </Badge>
+                      </p>
+                      {stage.status === "blocked" && stage.blocked_reasons[0] && (
+                        <p className="line-clamp-2 text-[11px] leading-snug text-[var(--cf-text-muted)]">
+                          {stage.blocked_reasons[0]}
+                        </p>
+                      )}
+                      {stage.is_stale && (
+                        <p className="text-[11px] text-[var(--cf-warning-text)]">
+                          Outdated relative to latest changes.
+                        </p>
+                      )}
                     </div>
-                    {stage.status === "blocked" && stage.blocked_reasons[0] && (
-                      <p className="line-clamp-2 text-[11px] text-[var(--cf-text-muted)]">
-                        {stage.blocked_reasons[0]}
-                      </p>
-                    )}
-                    {stage.is_stale && (
-                      <p className="text-[11px] text-[var(--cf-warning-text)]">
-                        Outdated relative to latest changes.
-                      </p>
-                    )}
                   </button>
                 </li>
               );
             })}
           </ol>
         </nav>
-      )}
-
-      {workflow && displayActions.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cf-border)] pt-2.5 text-xs">
-          <div className="text-[var(--cf-text-secondary)]">
-            <span className="font-semibold text-[var(--cf-text-primary)]">Contextual next: </span>
-            {displayActions[0].description}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {displayActions.map((act) => (
-              <Button
-                key={act.action_id}
-                variant={act.is_recommended ? "primary" : "outline"}
-                size="sm"
-                isLoading={isRunningStep && act.method === "POST"}
-                disabled={isRunningStep}
-                onClick={() => void onExecuteAction(act)}
-              >
-                <span>{act.label}</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            ))}
-          </div>
-        </div>
       )}
     </Card>
   );

@@ -12,6 +12,7 @@ export function AmbiguityPage() {
     <AppShell pageTitle="Ambiguity Analysis" headerStatus={<ConnectivityBadge state={state} />}>
       <RequireAuthGate>
         <ProjectStageDirectory
+          pageHeading="Ambiguity Analysis"
           title="Ambiguity & Missing-Information Analysis (Engine 2)"
           description="Open a project to review Confirmed vs. Unclear requirements, missing category decisions, and cross-source contradictions."
           targetTab="ambiguity"

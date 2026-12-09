@@ -1,13 +1,4 @@
-import {
-  FolderOpen,
-  LogOut,
-  Menu,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Sun,
-  X,
-} from "lucide-react";
+import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { PRIMARY_NAVIGATION, type NavigationItem } from "../../config/navigation";
@@ -15,7 +6,6 @@ import { useOptionalAuth } from "../../features/auth/AuthContext";
 import { useOptionalActiveProject } from "../../features/project-intake/ActiveProjectContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { Button } from "../components/Button";
-import { formatWorkflowStatus } from "../utils/formatters";
 
 export interface AppShellProps {
   pageTitle?: string;
@@ -207,21 +197,6 @@ export function AppShell({
           onNavigate
         )}
       </nav>
-
-      {!collapsed && activeProject && (
-        <div className="mt-4 rounded-[var(--cf-radius-md)] border border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/50 p-3 text-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--cf-text-muted)]">
-            Open Project
-          </p>
-          <p className="mt-1 truncate font-semibold text-[var(--cf-text-primary)]">
-            {activeProject.title}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[var(--cf-text-secondary)]">
-            {formatWorkflowStatus(activeProject.workflowStatus)} · {activeProject.sourceCount}{" "}
-            source{activeProject.sourceCount === 1 ? "" : "s"}
-          </p>
-        </div>
-      )}
     </div>
   );
 
@@ -372,19 +347,6 @@ export function AppShell({
               <span className="text-sm font-semibold text-[var(--cf-text-primary)] truncate">
                 {pageTitle}
               </span>
-              {activeProject && (
-                <Link
-                  to={`/projects/new?projectId=${encodeURIComponent(activeProject.projectId)}`}
-                  title={`Open ${activeProject.title}`}
-                  className="hidden sm:inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border border-[var(--cf-border)] bg-[var(--cf-surface-muted)] px-2.5 py-0.5 text-xs font-medium text-[var(--cf-text-secondary)] hover:border-[var(--cf-primary)] hover:text-[var(--cf-text-primary)] transition-colors"
-                >
-                  <FolderOpen
-                    className="h-3 w-3 shrink-0 text-[var(--cf-primary)]"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{activeProject.title}</span>
-                </Link>
-              )}
             </div>
           </div>
 

@@ -1,20 +1,20 @@
 :root {
   /* Semantic Surface & Text Colors (Light Theme) */
-  --cf-bg: #f8fafc;
+  --cf-bg: #f6f7fb;
   --cf-surface: #ffffff;
   --cf-surface-elevated: #ffffff;
-  --cf-surface-muted: #f1f5f9;
-  --cf-surface-hover: #f8fafc;
-  --cf-border: #e2e8f0;
-  --cf-border-strong: #cbd5e1;
+  --cf-surface-muted: #f1f3f9;
+  --cf-surface-hover: #f8f9fc;
+  --cf-border: #e5e7ef;
+  --cf-border-strong: #d1d5e3;
 
   --cf-text-primary: #0f172a;
   --cf-text-secondary: #334155;
-  --cf-text-muted: #475569;
+  --cf-text-muted: #64748b;
 
   /* Brand & Action Colors */
-  --cf-primary: #3730a3;
-  --cf-primary-hover: #312e81;
+  --cf-primary: #4f46e5;
+  --cf-primary-hover: #4338ca;
   --cf-primary-subtle: #eef2ff;
   --cf-primary-foreground: #ffffff;
   --cf-secondary-accent: #0f766e;

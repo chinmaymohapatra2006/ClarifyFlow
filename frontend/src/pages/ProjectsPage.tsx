@@ -77,18 +77,23 @@ function SavedProjectsContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={storageMode === "supabase" ? "success" : "warning"}>
-            {storageMode === "supabase"
-              ? "Supabase PostgreSQL Persistence"
-              : "Development Memory Storage"}
-          </Badge>
-          {!loading && !error && (
-            <Badge tone="neutral">
-              {projects.length} project{projects.length === 1 ? "" : "s"}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--cf-text-primary)] sm:text-3xl">
+            Saved Projects
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={storageMode === "supabase" ? "success" : "warning"}>
+              {storageMode === "supabase"
+                ? "Supabase PostgreSQL Persistence"
+                : "Development Memory Storage"}
             </Badge>
-          )}
+            {!loading && !error && (
+              <Badge tone="neutral">
+                {projects.length} project{projects.length === 1 ? "" : "s"}
+              </Badge>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -192,13 +197,13 @@ function SavedProjectsContent() {
           {filteredProjects.map((proj) => (
             <Card key={proj.project_id} interactive className="flex flex-col justify-between">
               <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="break-words text-base font-bold text-[var(--cf-text-primary)]">
+                  {proj.title}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="neutral">{getCategoryLabel(proj.category)}</Badge>
                   <Badge tone="neutral">{formatWorkflowStatus(proj.workflow_status)}</Badge>
                 </div>
-                <h2 className="break-words text-base font-semibold text-[var(--cf-text-primary)]">
-                  {proj.title}
-                </h2>
                 {proj.description && (
                   <p className="line-clamp-2 text-sm text-[var(--cf-text-secondary)]">
                     {proj.description}
@@ -232,12 +237,12 @@ function SavedProjectsContent() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="outline"
+                    variant="dangerOutline"
                     size="sm"
                     aria-label={`Delete ${proj.title}`}
                     onClick={() => setPendingDelete(proj)}
                   >
-                    <Trash2 className="h-3.5 w-3.5 text-[var(--cf-danger)]" aria-hidden="true" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Delete</span>
                   </Button>
                   <Link to={`/projects/new?projectId=${encodeURIComponent(proj.project_id)}`}>

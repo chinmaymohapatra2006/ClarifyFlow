@@ -12,6 +12,7 @@ export function BriefPage() {
     <AppShell pageTitle="Project Brief" headerStatus={<ConnectivityBadge state={state} />}>
       <RequireAuthGate>
         <ProjectStageDirectory
+          pageHeading="Project Brief"
           title="Evidence-Linked Project Briefs (Engine 4)"
           description="Open a project workspace to generate, inspect, edit, compare versions, and copy draft project briefs with separate client-approved and preliminary deliverables."
           targetTab="brief"

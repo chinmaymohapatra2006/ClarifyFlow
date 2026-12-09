@@ -1,4 +1,4 @@
-import { ArrowRight, FolderOpen, FolderPlus, RefreshCw, type LucideIcon } from "lucide-react";
+import { ArrowRight, FolderPlus, RefreshCw, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiClientError } from "../../../api/client";
@@ -14,6 +14,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { useOptionalActiveProject } from "../ActiveProjectContext";
 
 interface ProjectStageDirectoryProps {
+  pageHeading?: string;
   title: string;
   description: string;
   targetTab: WorkspaceTabId;
@@ -23,6 +24,7 @@ interface ProjectStageDirectoryProps {
 }
 
 export function ProjectStageDirectory({
+  pageHeading,
   title,
   description,
   targetTab,
@@ -58,36 +60,35 @@ export function ProjectStageDirectory({
 
   return (
     <div className="space-y-6">
-      <Card>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <Icon className="h-4 w-4 text-[var(--cf-primary)]" aria-hidden="true" />
-              <h1 className="text-base sm:text-lg font-semibold text-[var(--cf-text-primary)]">
-                {title}
-              </h1>
-            </div>
-            <p className="cf-prose-width text-sm text-[var(--cf-text-secondary)]">{description}</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--cf-primary)]">
+            <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{title}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={loading}
-              onClick={() => void loadProjects()}
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Refresh</span>
-            </Button>
-            <Link to="/projects/new?new=1">
-              <Button variant="primary" size="sm">
-                <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Start New Project</span>
-              </Button>
-            </Link>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--cf-text-primary)] sm:text-3xl">
+            {pageHeading ?? title}
+          </h1>
+          <p className="cf-prose-width text-sm text-[var(--cf-text-secondary)]">{description}</p>
         </div>
-      </Card>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            onClick={() => void loadProjects()}
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+          <Link to="/projects/new?new=1">
+            <Button variant="primary" size="sm">
+              <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Start New Project</span>
+            </Button>
+          </Link>
+        </div>
+      </div>
 
       {activeProject && (
         <Card className="border-[var(--cf-primary)]/40 bg-[var(--cf-primary-subtle)]/35">
@@ -147,40 +148,52 @@ export function ProjectStageDirectory({
       )}
 
       {!loading && !error && projects.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {projects.map((proj) => (
-            <Card key={proj.project_id} interactive className="flex flex-col justify-between gap-3">
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge tone="neutral">{getCategoryLabel(proj.category)}</Badge>
+        <Card noPadding className="overflow-hidden">
+          <div className="hidden sm:grid sm:grid-cols-[1fr_11.5rem_14.5rem] items-center gap-4 border-b border-[var(--cf-border)] bg-[var(--cf-surface-muted)]/60 px-6 py-3 text-xs font-semibold text-[var(--cf-text-muted)]">
+            <span>Project</span>
+            <span>Status</span>
+            <span className="text-right">Action</span>
+          </div>
+          <div className="divide-y divide-[var(--cf-border)]">
+            {projects.map((proj) => (
+              <div
+                key={proj.project_id}
+                className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-[var(--cf-surface-hover)] sm:grid sm:grid-cols-[1fr_11.5rem_14.5rem] sm:items-center sm:gap-4 sm:px-6"
+              >
+                <div className="min-w-0 space-y-1">
+                  <h2 className="break-words text-sm sm:text-base font-semibold text-[var(--cf-text-primary)]">
+                    {proj.title}
+                  </h2>
+                  {proj.description && (
+                    <p className="line-clamp-2 text-xs text-[var(--cf-text-secondary)]">
+                      {proj.description}
+                    </p>
+                  )}
+                  <p className="text-xs text-[var(--cf-text-muted)]">
+                    {getCategoryLabel(proj.category)} · {proj.source_count} source
+                    {proj.source_count === 1 ? "" : "s"} · Updated{" "}
+                    {formatTimestamp(proj.updated_at)}
+                  </p>
+                </div>
+
+                <div>
                   <Badge tone="neutral">{formatWorkflowStatus(proj.workflow_status)}</Badge>
                 </div>
-                <h2 className="break-words text-base font-semibold text-[var(--cf-text-primary)]">
-                  {proj.title}
-                </h2>
-                {proj.description && (
-                  <p className="line-clamp-2 text-sm text-[var(--cf-text-secondary)]">
-                    {proj.description}
-                  </p>
-                )}
-                <p className="text-xs text-[var(--cf-text-muted)]">
-                  {proj.source_count} source{proj.source_count === 1 ? "" : "s"} · Updated{" "}
-                  {formatTimestamp(proj.updated_at)}
-                </p>
+
+                <div className="sm:flex sm:justify-end">
+                  <Link
+                    to={`/projects/new?projectId=${encodeURIComponent(proj.project_id)}&tab=${targetTab}`}
+                  >
+                    <Button variant="soft" size="sm">
+                      <span>{actionLabel}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                </div>
               </div>
-              <div className="border-t border-[var(--cf-border)] pt-3">
-                <Link
-                  to={`/projects/new?projectId=${encodeURIComponent(proj.project_id)}&tab=${targetTab}`}
-                >
-                  <Button variant="outline" size="sm">
-                    <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{actionLabel}</span>
-                  </Button>
-                </Link>
-              </div>
-            </Card>
-          ))}
-        </div>
+            ))}
+          </div>
+        </Card>
       )}
     </div>
   );
