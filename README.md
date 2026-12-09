@@ -134,7 +134,7 @@ npm.cmd run build
 
 ## Documentation Index
 
-| Document  Description |
+| Document | Description |
 |---|---|
 | [Architecture Guide](docs/architecture.md) | System overview, layered frontend/backend architecture & trust boundaries |
 | [AI Engines Reference](docs/AI_ENGINES.md) | Engines 1–4 orchestration, verification rules & provider management |
